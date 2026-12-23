@@ -1,0 +1,340 @@
+// Render an actual sibling of Vue's #app. Keep the native controls mounted for fast handoff.
+const Desk=(()=>{
+ const icons={
+   records:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
+   wallet:'M4 6h16v14H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2l13-2v4m3 5h-6v4h6',
+   review:'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+   school:'M2 9 12 3l10 6-10 5L2 9zm4 3v5q6 5 12 0v-5M22 9v7',
+   job:'M3 7h18v13H3zM9 7V4h6v3M3 11q9 5 18 0m-9 1v3',
+   write:'M11 4H4v16h16v-7M9 15l1-4 9-9 3 3-9 9-4 1',
+   out:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
+   swap:'M3 8h17l-4-4m5 12H4l4 4',go:'M5 12h14m-6-6 6 6-6 6',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+   card:'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h.01',list:'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'
+ };
+ const svg=(k,size=18)=>icons[k]?`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`:ico(k,size);
+ const routes=['我的上课记录','学生看板','约课日历','草稿箱','设置'], ids=['records','board','calendar','draft','settings'];
+ const navIcons={'我的课酬':'wallet','作品审核':'review','院校库':'school','游戏职位':'job','文书工具':'write'};
+ const txt=el=>(el?.textContent||'').trim();
+ const isMy=()=>/^#\/my(?:[/?]|$)/.test(location.hash);
+ const portal=()=>document.querySelector('#app');
+ const bar=()=>document.querySelector('.topbar');
+ const links=()=>[...bar()?.querySelectorAll('nav a')||[]];
+ const title=el=>txt(el).replace(/\s*\d+$/,'').trim();
+ const findButton=(parent,label)=>[...parent?.querySelectorAll('button')||[]].find(b=>txt(b)===label);
+ const writeButton=()=>findButton(document.querySelector('.detail-head'),'填写上课记录')||findButton(bar(),'填写上课记录');
+ const alertBox=()=>[...document.querySelectorAll('.el-alert')].find(el=>findButton(el,'去提交作品'));
+ const alertText=()=>txt(alertBox()).replace(/去提交作品/g,'').trim();
+ const timeString=t=>displayTime(t).slice(-5);
+ const nDate=v=>v.replace(/-(\d\d)-(\d\d)$/,(_,a,b)=>'年'+Number(a)+'月'+Number(b)+'日');
+ const dayName=v=>'周'+'日一二三四五六'[new Date(v+'T00:00:00Z').getUTCDay()];
+ const badge=n=>n?`<small>${esc(n)}</small>`:'';
+ const key=r=>JSON.stringify([r.name,r.start,r.course]);
+ const enabled=b=>b?.isConnected&&!b.disabled&&b.getAttribute('aria-disabled')!=='true';
+ let modern=false,preferred=true,hiddenSite=null,priorStyle='',chosenOwner='',switchSlot=null,modeStamp='',lastHash='',lastNative='',lastEdit=0;
+ let list=[],filters={q:'',month:'',course:'',page:1},mode='count';
+ const clear=()=>{filters={q:'',month:'',course:'',page:1}};
+ function sidebar(){
+   const n=state.drafts.filter(d=>d.status==='draft').length;
+   const extra=links().filter(a=>title(a)&&title(a)!=='我的上课记录');
+   return `<aside><div class="identity"><span class="symbol"><svg viewBox="0 0 32 32" width="29" height="29" fill="none" aria-hidden="true"><path fill="currentColor" d="M4 7 11 4V21L4 24ZM13 6l7-3v23l-7 3zM22 10l6-3v14l-6 3z"/></svg></span>课录</div>
+   <nav class="rail" aria-label="工作台">${ids.map((k,i)=>action('tab',svg(k,19)+routes[i]+(k==='draft'?badge(n):''),k,k===tab?'sel':'',k===tab?'aria-current="page"':'')).join('')}</nav>
+   ${extra.length?`<div class="railTitle">教务系统</div><nav class="rail native" aria-label="教务系统">${extra.map(a=>action('site-link',svg(navIcons[title(a)]||'list',18)+esc(title(a))+badge(txt(a.querySelector('.nav-badge'))),title(a))).join('')}</nav>`:''}
+   <div class="profile">${avatar(owner)}<div><strong>${esc(owner)}</strong><small>授课老师</small></div>${findButton(bar(),'退出')?action('site-link',svg('out'),'退出','icon','title="退出教务登录" aria-label="退出教务登录"'):''}</div></aside>`
+ }
+ function dateLabel(){
+   const today=displayTime(Date.now()).slice(0,10);
+   return `${svg("calendar",17)}<time>${nDate(today)}　${dayName(today)}</time>${LessonTime.buttons(true)}`
+ }
+ function shell(body){
+   const online=!!GM_getValue(namespace('url'),'');
+   return sidebar()+`<div class="paper"><div class="roof"><div class="row dateLabel">${dateLabel()}</div><div class="row roofActions">
+   ${action('tab',`<i></i>${online?(state.syncNote?.includes('失败')?'日历同步异常':state.synced?'Google 日历已同步':'Google 日历已连接'):'连接 Google 日历'}`,online?'calendar':'settings','online '+(online&&state.synced&&!state.syncNote?.includes('失败')?'connected':''),`title="${esc(online&&state.synced?'上次同步 '+displayTime(state.synced):'日历设置')}"`)}
+   ${action('night',svg(isDark()?'sun':'moon',19),'','icon','title="切换明暗" aria-label="切换明暗"')}${action('legacy',svg('swap',16)+'切回旧版','','old')}</div></div><main class="pane-${tab}">${body}</main></div>`
+ }
+ function avatar(name){
+   const i=[...String(name)].reduce((v,c)=>v+c.codePointAt(0),0)%6;
+   const letters=/^[a-z]/i.test(name)?name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase():[...name][0];
+   return `<span class="initial c${i}" aria-hidden="true">${esc(letters)}</span>`
+ }
+ function stats(rows){
+   const dates=rows.map(x=>monthOf(x.start)).filter(Boolean).sort(),end=dates.at(-1)||monthOf(Date.now()),bins=groupsOf(rows,r=>monthOf(r.start));
+   const months=Array.from({length:12},(_,i)=>shift(end,i-11));
+   const series=months.map(m=>{let rs=bins.get(m)||[];return mode==='count'?rs.length:fmt(sumMinutes(rs)/60)});
+   const total=sumMinutes(rows),max=Math.max(1,...series),unit=mode==='count'?'节':'小时';
+   const seriesJan=months[0].slice(0,4)===end.slice(0,4);
+   return `<section class="overview">
+   <div class="between"><h3>授课概览</h3><div class="modes">${action('chart-type','节数','count',mode==='count'?'sel':'')}${action('chart-type','时长','hours',mode==='hours'?'sel':'')}</div></div>
+   <div class="totals"><div><span>上课次数</span><b>${rows.length}</b>节</div><div><span>学生人数</span><b>${new Set(rows.map(r=>r.name)).size}</b>人</div><div title="已知时长，缺少单位的记录不计入"><span>累计时长</span><b>${Math.floor(total/60)}</b>小时 ${total%60?`<b>${total%60}</b>分`:''}</div></div>
+   <div class="spark" aria-label="最近 12 个授课月份">${series.map((n,i)=>{
+     const m=months[i],label=(!i||!seriesJan&&m.endsWith('-01'))?m.slice(2,4)+'年'+Number(m.slice(5))+'月':Number(m.slice(5))+'月',desc=m+' · '+n+' '+unit;
+     return action('filter-month',`<span class="col" style="height:${Math.max(3,Math.round(n/max*78))}%"><b>${n}</b></span><span class="label">${label}</span>`,m,'datum '+(filters.month?filters.month===m?'hot':'':i===11?'hot':''),`aria-label="${desc}" title="${desc}"`)
+   }).join('')}</div></section>`
+ }
+ function appointments(){
+   let today=displayTime(Date.now()).slice(0,10);
+   const date=state.events.filter(e=>!e.cancelled&&!e.skipped&&!e.missing&&displayTime(e.start).slice(0,10)>=today);
+   const first=date.length?displayTime(date[0].start).slice(0,10):today,items=date.filter(e=>displayTime(e.start).startsWith(first));
+   return `<section class="schedule"><div class="between"><h3>${first===today?'今日约课':first.slice(5).replace('-',' / ')+' 约课'} ${badge(items.length)}</h3>${action('tab','查看日历'+svg('go',16),'calendar','link')}</div>
+   <div class="scheduleList">${items.length?items.map(e=>{
+    const [s,c]=eventStatus(e);
+    return action('event',`<span class="times"><b>${timeString(e.start)}</b><small>${timeString(e.start+e.minutes*60000)}</small></span><span class="eventName">${esc(e.name||'待匹配学生')}<small>${elapsed(e.minutes)} · 一对一</small></span><span class="tag ${c}">${s}</span>`,e.key,'appointment')
+   }).join(''):`<div class="dayEmpty">${svg('calendar',28)}<span>${state.synced?'暂无后续约课':'还没有同步约课'}</span>${action('tab',state.synced?'查看完整日历':'设置 Google 日历',state.synced?'calendar':'settings','link')}</div>`}</div>
+   ${alertBox()?action('show-review',svg('review',17)+`<span>${esc((alertText().match(/(\d+)\s*个/)?.[1]||''))} 个项目待提交作品审核</span>`+svg('right',16),'','reviewLine'):action('new',svg('add',16)+'新建上课草稿','','reviewLine plain')}</section>`
+ }
+ function combined(){
+   const live=LiveRows.read(),cache=state.history,byKey=groupsOf(cache,key),seen=new Map(),used=new Set();
+   const liveGroups=groupsOf(live.rows,key);
+   const head=live.rows.filter(r=>r.name&&Number.isFinite(r.start)).map(row=>{
+    let k=key(row),i=seen.get(k)||0;seen.set(k,i+1);
+    const old=byKey.get(k)?.[i];
+    if(old)used.add(old);
+    // Preserve the original row binding. Cached details help list searches
+    // only when the visible lesson is unchanged and unambiguous.
+    if(old&&byKey.get(k).length===1&&liveGroups.get(k).length===1&&LiveRows.sameVersion(row,old)){
+      for(const f of ['homework','last','note','next','type'])if(!row[f]&&old[f])row[f]=old[f]
+    }
+    return row
+   });
+   // Never guess at moved/deleted rows. If the snapshot no longer agrees, use the live page until a full scan.
+   const stale=!!(cache.length&&live.total!=null&&(live.total!==cache.length||head.some(r=>!byKey.has(key(r)))));
+   const rows=stale?head:head.concat(cache.filter(r=>!used.has(r))).sort((a,b)=>b.start-a.start);
+   return {rows,live,partial:stale||!!(live.total>rows.length)}
+ }
+ function records(){
+   const {rows,live,partial}=combined();
+   const months=[...new Set(rows.map(r=>monthOf(r.start)))].sort().reverse();
+   if(filters.month&&!months.includes(filters.month))filters.month='';
+   const hasFilter=filters.month||filters.course||filters.q;
+   const scanned=partial?'当前仅显示教务第 '+(live.page||1)+' 页，点击「同步全部记录」读取所有页':state.scanned?'上次同步 '+displayTime(state.scanned):'教务系统当前记录';
+   return `<div class="between head"><div class="pageTitle"><h2>我的上课记录</h2><span class="stamp">${esc(scanned)}</span></div><div class="row">
+   ${action('scan',svg('sync',16)+'同步全部记录')}${action('write',svg('add',17)+'填写上课记录','','primary')}</div></div>
+   <div class="overviewGrid">${stats(rows)}${appointments()}</div>
+   <section class="ledger"><div class="between tools"><div class="row ledgerPickBar"><h3>上课明细</h3><span id="hits" role="status" aria-live="polite"></span>
+   ${action('ledger-all','全选','','link','title="全选当前筛选结果，包含所有分页"')}${action('ledger-clear','取消选择','','link','hidden')}</div>
+   <div class="row queries"><div class="query">${svg('search',16)}<input id="query" type="search" value="${esc(filters.q)}" placeholder="搜索学生、课程或上课内容" aria-label="搜索学生、课程或上课内容"></div>
+   <select id="period" aria-label="查找月份">${option('','全部月份',filters.month)}${optList(months,filters.month)}</select>
+   <select id="subject" aria-label="课程分类">${option('','全部课程',filters.course)}${optList([...new Set(rows.map(r=>r.course).filter(Boolean))],filters.course)}</select>
+   ${action('filters-off','重置','','link',hasFilter?'':'hidden')}${action('ledger-csv',svg('download',16)+'导出','','','title="导出筛选结果"')}</div></div>
+   <div id="ledgerBody">${ledger(rows,live,partial)}</div></section>`
+ }
+ let hits=0,results=[];
+ const picks=LedgerPicks();
+ function ledger(rows,live,partial){
+   const q=filters.q.trim().toLowerCase();
+   results=rows.filter(r=>(!filters.month||monthOf(r.start)===filters.month)&&(!filters.course||r.course===filters.course)&&([r.name,r.course,r.content,r.homework,r.type].join(' ').toLowerCase().includes(q)||Pinyin.match(r.name,q)));
+   hits=results.length;
+   picks.bind(results,JSON.stringify([owner,q,filters.month,filters.course]));
+   const pages=Math.max(1,Math.ceil(hits/15));filters.page=Math.min(pages,Math.max(1,filters.page));
+   list=results.slice((filters.page-1)*15,filters.page*15);
+   const nums=Array.from({length:pages},(_,i)=>i+1).filter(n=>n===1||n===pages||Math.abs(n-filters.page)<3);
+   return (list.length?`<div class="grid-scroll"><table class="lessonRows"><thead><tr><th class="pickCell"><label title="全选本页或取消本页选择"><input type="checkbox" id="pickPage" aria-label="全选本页"></label></th><th>学生</th><th>上课时间</th><th>课程</th><th>项目进度</th><th>时长</th><th>上课内容</th><th>操作</th></tr></thead><tbody>${list.map((r,i)=>{
+    const pct=/^\d+%$/.test(r.progress)?Math.min(100,parseInt(r.progress)):0,dt=displayTime(r.start);
+    return `<tr><td class="pickCell"><label title="选择这条记录，按住 Shift 可连续选择"><input type="checkbox" data-pick-row="${i}" aria-label="选择 ${esc(r.name)} ${dt} 第 ${(filters.page-1)*15+i+1} 条"></label></td><td>${action('lesson-detail',avatar(r.name)+`<b>${esc(r.name)}</b>`,i,'student')}</td>
+    <td title="北京 ${bj(r.start)} · 洛杉矶 ${ZonedClock.format(r.start,'la')}">${dt.slice(0,10).replaceAll('-','/')}<span class="time">${dt.slice(-5)}</span></td><td>${esc(r.course||'—')}${r.type?`<small class="type">${esc(r.type)}</small>`:''}</td>
+    <td><div class="meter ${pct===100?'complete':''}"><span><i style="width:${pct}%"></i></span>${esc(r.progress||'—')}</div></td><td>${esc(r.minutes?elapsed(r.minutes):r.durationRaw||'待核对')}</td>
+    <td>${action('lesson-detail',esc(r.content||'查看详情'),i,'feedback',`title="${esc(r.content||'查看详情')}"`)}</td>
+    <td><div class="row smallgap">${enabled(r.edit)?action('row-edit','修改',i,'link'):action('lesson-detail','详情',i,'link')}${action('row-card',svg('card',17),i,'icon',`aria-label="预览${esc(r.name)}打卡图" title="预览打卡图"`)}${action('row-quick',svg('copy',16),i,'icon',`aria-label="复制${esc(r.name)}打卡图" title="复制打卡图"`)}</div></td></tr>`
+   }).join('')}</tbody></table></div>`:empty(q||filters.course||filters.month?'未找到匹配的记录':'暂无记录',action('filters-off','清除筛选','','link')))+
+   `<div class="between paging"><span>${partial?'当前页 '+rows.length+' 条，教务共 '+(live.total??'—')+' 条':'共 '+hits+' 条记录'}</span><div class="row smallgap">
+   ${action('ledger-page',svg('left',15),filters.page-1,'','aria-label="上一页" '+(filters.page===1?'disabled':''))}
+   ${nums.map((n,i)=>(i&&nums[i-1]!==n-1?' … ':'')+action('ledger-page',n,n,n===filters.page?'sel':'')).join('')}
+   ${action('ledger-page',svg('right',15),filters.page+1,'','aria-label="下一页" '+(filters.page===pages?'disabled':''))}</div></div>`
+ }
+ function countLabel(){
+   const hint=$('#hits');if(!hint)return;
+   const chosen=picks.selected(),n=chosen.length,head=$('#pickPage');
+   hint.textContent=n?'已选 '+n+' / '+hits+' 条':hits+' 条';
+   hint.classList.toggle('picked',n>0);
+   if(head)Object.assign(head,picks.status(list));
+   for(const input of $$('.lessonRows [data-pick-row]')){
+     input.checked=picks.has(list[+input.dataset.pickRow]);
+     input.closest('tr').classList.toggle('isPicked',input.checked)
+   }
+   const all=$('[data-do="ledger-all"]'),cancel=$('[data-do="ledger-clear"]'),exportBtn=$('[data-do="ledger-csv"]');
+   all.hidden=!hits||hits===n;
+   all.textContent=hits>list.length?'跨页全选 '+hits+' 条':'全选 '+hits+' 条';
+   cancel.hidden=!n;
+   exportBtn.disabled=!hits;
+   exportBtn.classList.toggle('primary',n>0);
+   exportBtn.title=n?'仅导出选中的 '+n+' 条记录':'导出全部筛选结果';
+   exportBtn.innerHTML=svg('download',16)+(n?'导出所选':'导出')
+ }
+ function checkRow(e){
+   if(!modern||tab!=='records'||!e.isTrusted||popup||task)return;
+   const el=e.target;
+   if(el.id==='pickPage')picks.page(list,el.checked);
+   else if(el.hasAttribute('data-pick-row'))picks.toggle(list[+el.dataset.pickRow],el.checked,e.shiftKey);
+   else return;
+   countLabel();e.stopPropagation()
+ }
+ function filter(e){
+   if(!modern||tab!=='records')return;
+   const id=e.target.id;
+   if(id==='query'){
+    filters.q=e.target.value;filters.page=1;
+    const {rows,live,partial}=combined();
+    $('#ledgerBody').innerHTML=ledger(rows,live,partial);countLabel();
+    $('[data-do="filters-off"]').hidden=!(filters.q||filters.month||filters.course);
+   } else if(id==='period'||id==='subject'){filters[id==='period'?'month':'course']=e.target.value;filters.page=1;render(true)}
+ }
+ async function detail(i){
+   const row=list[i];if(!row)fail('请刷新记录');
+   let r;
+   try{r=await LiveRows.withDetails(row)}
+   catch(e){r={...row,homework:''};toast(e.message,true)}
+   if(task||popup||list[i]!==row||tab!=='records'||row.teacher!==owner)return;
+   pop(r.name+' · '+(r.course||'上课详情'),`<p class="hint">${zoneName(displayZone)} ${displayTime(r.start)}　·　${r.minutes?elapsed(r.minutes):'时长待核对'}　·　${esc(r.progress)}</p>
+    ${[['上课内容',r.content],['本次作业',r.homework],['上次完成情况',r.last],['下节安排',r.next],['备注',r.note]].filter(a=>a[1]).map(([k,v])=>`<div class="detailNote"><b>${k}</b><p>${esc(v)}</p></div>`).join('')}
+    <div class="row bottom">${action('row-person','学生档案',i)}${enabled(r.edit)?action('row-edit','修改',i):''}<span class="push"></span>${action('row-card','打卡图',i)}${action('row-quick',svg('copy')+'复制打卡图',i,'primary')}</div>`);
+ }
+
+
+ function stamp(){
+   const t=portal(),rows=Array.from(t?.querySelectorAll('.el-table__body tr.el-table__row')||[],txt);
+   return [JSON.stringify(rows),txt(t?.querySelector('.el-pagination__total')),alertText(),txt(bar()?.querySelector('nav')),displayTime(Date.now()).slice(0,10)].join('|')
+ }
+ function hideWorkspace(){
+   if(hiddenSite){if(hiddenSite.style.getPropertyValue('display')==='none'){
+     if(priorStyle)hiddenSite.style.setProperty('display',priorStyle,priorPriority);
+     else hiddenSite.style.removeProperty('display')
+   } hiddenSite=null}
+   modern=false;host.classList.remove('inpage');$('#app').className='floating';$('#app').hidden=$('#scrim').hidden=true;
+   $('#app').replaceChildren();list=[];results=[];picks.bind([],null);modeStamp='';lastNative='';
+ }
+ let priorPriority='';
+ function mount(which='records'){
+   if(!portal()||!bar()||!isMy()||!owner||task||popup)return;
+   load();tab=which;modern=true;
+   try{
+     switchSlot?.remove();modeStamp='';
+     $('#app').className='workspace';host.classList.add('inpage');
+     $('#scrim').hidden=true;$('#app').hidden=false;render();lastNative=stamp();
+     if(!hiddenSite){
+       hiddenSite=portal();priorStyle=hiddenSite.style.getPropertyValue('display');priorPriority=hiddenSite.style.getPropertyPriority('display');
+       hiddenSite.style.setProperty('display','none','important');
+     }
+   }catch(e){hideWorkspace();throw e}
+ }
+ function setLayout(value){
+   if(task||popup||!owner||!isMy())return;
+   if(value)mount(ids.includes(tab)?tab:'records');
+   else{hideWorkspace();topActions('legacy')}
+   preferred=value;GM_setValue(namespace('layout'),value?'new':'old')
+ }
+ function paintSiteNight(){
+   const button=switchSlot?.shadowRoot?.querySelector('[data-do="site-night"]');
+   if(!button)return;
+   const dark=!!theme.site&&isDark(),pressed=String(dark);
+   if(button.getAttribute('aria-pressed')===pressed)return;
+   button.innerHTML=svg(dark?'sun':'moon',18);
+   button.title=dark?'切换到浅色模式':'切换到深色模式';
+   button.setAttribute('aria-pressed',pressed);
+   switchSlot.toggleAttribute('data-night',dark)
+ }
+ function toggleSiteNight(){
+   // The original site may be light even when the workspace follows a dark system.
+   const active=!!theme.site&&isDark();
+   theme.site=true;
+   if(active||!isDark())theme.mode=active?'light':'dark';
+   applyTheme();saveTheme()
+ }
+ function topActions(kind){
+   const anchor=bar();if(!anchor||kind==='none'){switchSlot?.remove();modeStamp='';return}
+   if(switchSlot?.isConnected&&switchSlot.parentNode===anchor&&modeStamp===kind)return;
+   switchSlot?.remove();switchSlot=document.createElement('span');modeStamp=kind;
+   switchSlot.style.cssText='display:inline-flex;flex:none;margin:0 10px 0 2px;align-items:center';
+   const sr=switchSlot.attachShadow({mode:'open'});
+   const items=kind==='legacy'?[['modern','切到新版']]:kind==='edit'?[['capture','存为草稿'],['show-drafts','草稿箱']]:kind==='success'?[['quick-img','复制并保存打卡图'],['summary-img','预览']]:[];
+   sr.innerHTML=`<style>
+     :host{white-space:nowrap}button{cursor:pointer;box-sizing:border-box;border:1px solid #ffffff85;background:#fff;color:#234dc2;border-radius:7px;font:600 13px/1.4 "Microsoft YaHei UI",sans-serif;padding:6px 12px;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:33px}
+     button:hover{background:#ecf3ff}button+button{margin-left:7px}
+     button.night{padding:0;width:33px;color:#fff;background:#ffffff17;border-color:#ffffff75}
+     button.night:hover{background:#ffffff30;border-color:#fff}
+     button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+     :host([data-night]) button{background:var(--mxl-tint);color:var(--mxl-link);border-color:var(--mxl-border)}
+     :host([data-night]) button.night{background:var(--mxl-soft);color:var(--mxl-text)}
+     :host([data-night]) button:hover{background:var(--mxl-accent);color:var(--mxl-ink)}
+     @media(max-width:1200px){button{padding-inline:8px}button+button{margin-left:5px}}
+   </style>`+action('site-night','','','night','aria-label="切换深色模式"')+
+     items.map(([k,v])=>action(k,svg(k==='modern'?'swap':k==='quick-img'?'copy':'draft',15)+v)).join('');
+   paintSiteNight();
+   sr.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!e.isTrusted)return;e.stopPropagation();
+     try{ensureOwner();const k=b.dataset.do;
+       if(k==='site-night')toggleSiteNight();
+       else if(k==='modern')setLayout(true);
+       else if(k==='show-drafts')openPanel('draft');
+       else dispatch(k,'').catch(e=>toast(e.message,true))
+     }catch(e){toast(e.message,true)}
+   });
+   anchor.insertBefore(switchSlot,[...anchor.children].find(x=>x.tagName==='BUTTON'||x.classList.contains('who'))||null);
+ }
+ function update(reset=false){
+   const hash=location.hash;
+   const routeChanged=lastHash!==hash||chosenOwner!==owner;
+   if(task){if(routeChanged)task.abort();return}
+   if(routeChanged||reset){
+     chosenOwner=owner;lastHash=hash;lastEdit=0;
+     closePopup(true);hideWorkspace();topActions('none');clear();tab='records';
+     preferred=owner&&GM_getValue(namespace('layout'),'new')!=='old';
+   }
+   if(!owner)return;
+   if(isMy()&&bar()&&portal()){
+     if(!preferred){topActions('legacy');return}
+     if(lastEdit){
+       if(document.querySelector('.el-overlay:not([style*="display: none"]) [role="dialog"],.el-dialog:not([style*="display: none"]) .el-form,.lesson-page .el-form')){lastEdit=1;return}
+       if(lastEdit!==1&&Date.now()-lastEdit<1600)return;
+       lastEdit=0
+     }
+     if(modern&&hiddenSite!==portal())hideWorkspace();
+     if(!modern&&!popup)mount();
+     else if(modern&&tab==='records'&&!popup){
+       const s=stamp();if(lastNative!==s&&root.activeElement?.id!=='query'){lastNative=s;render(true)}
+     }
+   }else{
+     if(modern)hideWorkspace();
+     topActions(Portal.summary()?'success':Portal.ready()?'edit':'site')
+   }
+ }
+ function open(next){
+   if(!isMy())return false;
+   if(!preferred)setLayout(true);
+   if(modern){load();tab=next||'records';render();return true}
+   return false
+ }
+ function nativeAction(el){
+   if(!enabled(el))fail('未找到原站操作，请切回旧版核对。');
+   if(popup)closePopup();
+   lastEdit=Date.now();hideWorkspace();el.click();
+   setTimeout(watch,90)
+ }
+ async function run(k,v){
+   if(k==='legacy'){setLayout(false);return}
+   if(k==='write')return nativeAction(writeButton());
+   if(k==='site-link')return nativeAction(v==='退出'?findButton(bar(),'退出'):links().find(a=>title(a)===v));
+   if(k==='show-review')return pop('待审核项目',`<p class="detailNote">${esc(alertText())}</p><div class="row bottom">${action('close','关闭')}${action('review-link','去提交作品','','primary')}</div>`);
+   if(k==='review-link')return nativeAction(findButton(alertBox(),'去提交作品'));
+   if(k==='chart-type'){mode=v;render(true);return}
+   if(k==='ledger-all'){picks.all();countLabel();return}
+   if(k==='ledger-clear'){picks.clear();countLabel();return}
+   if(k==='ledger-csv'){const picked=picks.selected();return csv(picked.length?picked:results)}
+   if(k==='filters-off'||k==='ledger-page'||k==='filter-month'){
+     if(k==='filters-off')clear();
+     else if(k==='ledger-page')filters.page=+v;
+     else{filters.month=filters.month===v?'':v;filters.page=1}
+     render(true);if(k==='ledger-page')$('.ledger')?.scrollIntoView({block:'start'});return
+   }
+   if(k==='lesson-detail')return detail(v);
+   const row=list[v];if(!row)fail('请重新打开记录');
+   if(k==='row-edit'){
+     const fresh=LiveRows.read().rows.find(r=>r.edit===row.edit&&key(r)===key(row));
+     if(!fresh?.edit)fail('这条记录的修改入口已变化，请先同步或切回旧版核对。');
+     return nativeAction(fresh.edit)
+   }
+   if(k==='row-person'){closePopup();tab='board';Object.assign(view,{student:row.name,q:'',month:'',course:'',flag:false});render();return}
+   if(k==='row-card'){if(popup)closePopup();return previewLesson(row)}
+   if(k==='row-quick')return copyLesson(row)
+ }
+ root.addEventListener('click',checkRow);
+ const actions=new Set(['legacy','write','site-link','show-review','review-link','chart-type','ledger-all','ledger-clear','ledger-csv','filters-off','ledger-page','filter-month','lesson-detail','row-person','row-edit','row-card','row-quick']);
+ return {shell,dateLabel,records,filter,countLabel,update,open,run,actions,paintSiteNight,active:()=>modern,restore:hideWorkspace}
+})();

@@ -1,0 +1,17 @@
+{
+  "name": "maxs-lessons",
+  "version": "2.3.0",
+  "private": true,
+  "description": "课录 · 麦壳思教学工作台",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "node work/build.cjs",
+    "test": "node work/build.cjs && node --test \"work/**/*.test.cjs\" work/pinyin-test.cjs",
+    "setup": "node work/setup.cjs"
+  },
+  "devDependencies": {
+    "element-plus": "2.11.9",
+    "jsdom": "26.1.0",
+    "vue": "3.5.24"
+  }
+}
