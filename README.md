@@ -1,14 +1,23 @@
 # 课录 · 麦壳思教学工作台
 
-供教师在 [麦壳思教务系统](https://maxsacademyportal.com/#/my) 使用的 Tampermonkey 脚本。当前版本为 **2.3.0**。
+供教师在 [麦壳思教务系统](https://maxsacademyportal.com/#/my) 使用的 Tampermonkey 脚本。
 
-## 安装或更新
+## [▶ 一键安装课录 v2.3.0](https://github.com/ziwuxin1/maxs-lessons/raw/refs/tags/v2.3.0/outputs/Maxs-Lessons.user.js)
 
-1. 在已安装 Tampermonkey 的浏览器里，下载并打开 [安装助手.html](outputs/安装助手.html)，点击「复制完整脚本」。
-2. 进入 Tampermonkey 管理面板。首次使用时新建脚本，更新时打开已有的「课录 · 麦壳思教学工作台」。
+在已登录 GitHub 且有本仓库访问权限的浏览器中，启用 [Tampermonkey（油猴）](https://www.tampermonkey.net/)，点击上方链接。确认「安装」或「更新」后，[打开教务工作台](https://maxsacademyportal.com/#/my)。如果出现「重新安装」，说明已装同一版本，可以取消。
+
+**[最新 Release 与更新说明](https://github.com/ziwuxin1/maxs-lessons/releases/latest)**　·　[离线安装助手](https://github.com/ziwuxin1/maxs-lessons/releases/download/v2.3.0/Maxs-Lessons-Installer.html)　·　[下载脚本](https://github.com/ziwuxin1/maxs-lessons/releases/download/v2.3.0/Maxs-Lessons.user.js)　·　[SHA-256 校验值](https://github.com/ziwuxin1/maxs-lessons/releases/download/v2.3.0/SHA256SUMS.txt)
+
+<details>
+<summary>浏览器只下载文件，没有弹出油猴确认页？</summary>
+
+1. 下载并打开上面的离线安装助手，点击「复制完整脚本」。
+2. 进入油猴管理面板。首次使用时新建脚本，更新时打开已有的「课录 · 麦壳思教学工作台」。
 3. 全选编辑器中的代码，粘贴并保存。先处理未保存的表单，再刷新教务页面。
 
-也可以直接使用 [Maxs-Lessons.user.js](outputs/Maxs-Lessons.user.js)。安装助手已内嵌同一份脚本。更新需手动进行。
+后续更新请从最新 Release 手动安装，脚本不会在后台自动更新。
+
+</details>
 
 ## 使用要点
 
