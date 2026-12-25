@@ -92,12 +92,19 @@ function recheck(q){
  if(!d||JSON.stringify(d)!==JSON.stringify(q))fail('草稿在其他页面已变更');
  const reason=blocker(d);if(reason)fail(reason);return d
 }
-async function processBatch(queue){
- if(popup!=='review'||!queue.length)return;
+async function processBatch(queue,automatic=false){
+ if(!queue.length||(automatic?!queue.every(d=>Approval.due(d)):popup!=='review'))return;
  const remaining=queue.slice();
  return runTask('批量提交 · 共 '+queue.length+' 条',async()=>{
  let completed=0,skipped=0,unknown=0;
  try{
+ if(automatic){
+   transaction(()=>{
+     const checked=queue.map(q=>{const d=recheck(q);if(!Approval.due(d))fail('定时审核已失效');return d});
+     for(const d of checked)delete d.approved
+   });
+   for(const q of queue)delete q.approved
+ }
  await readAll();
  for(const [i,q] of queue.entries()){
  activeCheck();load();
@@ -114,7 +121,7 @@ async function processBatch(queue){
    receipt=await Portal.submit(checked,doc,task.signal,()=>{
      activeCheck();
      pending=transaction(()=>{
-       const d=recheck(q);d.status='submitting';d.updated=Date.now();d.err='等待教务回执';d.student=checked.student;
+       const d=recheck(q);delete d.approved;d.status='submitting';d.updated=Date.now();d.err='等待教务回执';d.student=checked.student;
        return {...d}
      });
      dispatched=true;stage('提交 '+label);

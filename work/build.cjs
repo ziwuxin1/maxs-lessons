@@ -4,7 +4,7 @@ fs.mkdirSync('../outputs',{recursive:true});
 const read=f=>fs.readFileSync(f,'utf8').replace(/\r\n?/g,'\n').trim(), out=(f,s)=>fs.writeFileSync('../outputs/'+f,s),js=parts=>parts.split(' ').map(s=>read(s+'.js')).join('\n\n');
 const common=js('pinyin-data pinyin base board')+'\nconst css='+JSON.stringify(read('style.css'))+';\n';
 function wrap(src){return "(function(){\n'use strict';\n"+src+"\n})();\n"}
-const src=read('meta.txt')+'\n\n'+wrap('if(window.top!==window.self)return;\nconst OFFLINE=false;\n'+common+'const deskCSS='+JSON.stringify(read('workspace.css'))+';\nconst phraseCSS='+JSON.stringify(read('phrase-picker.css'))+';\nconst zoneCSS='+JSON.stringify(read('lesson-time.css'))+';\n'+js('zoned-clock calendar sync project portal hosttheme card history live-rows core lesson-time lesson-phrases phrase-picker calendar-ui drafts tasks ledger-picks student-search workspace main'));
+const src=read('meta.txt')+'\n\n'+wrap('if(window.top!==window.self)return;\nconst OFFLINE=false;\n'+common+'const deskCSS='+JSON.stringify(read('workspace.css'))+';\nconst phraseCSS='+JSON.stringify(read('phrase-picker.css'))+';\nconst zoneCSS='+JSON.stringify(read('lesson-time.css'))+';\n'+js('enrollment board-columns zoned-clock calendar sync project portal hosttheme card history live-rows core lesson-time lesson-phrases phrase-picker booking-student booking-course schedule booking proton phone approval calendar-ui drafts tasks ledger-picks student-search workspace main'));
 new Function(src);
 out('Maxs-Lessons.user.js',src);
 out('安装助手.html',require('./install.cjs')(src));

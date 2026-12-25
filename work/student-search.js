@@ -40,7 +40,7 @@ const StudentSearch=(()=>{
      if(n&&n.length<=45&&!/[<>@/\\\r\n]/.test(n))seen.add(n)
    }
    for(const rows of [state.history,state.events,state.drafts])for(const r of rows)if(r.status!=='trash')add(r.name);
-   const list=document.getElementById(el.getAttribute('aria-controls')||'');
+   const list=el.ownerDocument.getElementById(el.getAttribute('aria-controls')||'');
    for(const option of list?.querySelectorAll('[role=option]')||[])add(option.textContent);
    return [...seen]
  }
@@ -51,7 +51,7 @@ const StudentSearch=(()=>{
  function keepText(){
    const c=current;if(!c)return;
    const {el,raw,term,from,to}=c;
-   if(!el.isConnected||document.activeElement!==el||composing){stop();return}
+   if(!el.isConnected||el.ownerDocument.activeElement!==el||composing){stop();return}
    if(el.value===term){
      el.value=raw;
      if(el.selectionStart!==null)el.setSelectionRange(from??raw.length,to??raw.length)
@@ -70,12 +70,12 @@ const StudentSearch=(()=>{
    // one event. Native keystrokes must never append to the translated name.
    e.stopImmediatePropagation();
    el.value=term;
-   try{el.dispatchEvent(new Event('input',{bubbles:true,composed:true}))}
+   try{el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true,composed:true}))}
    finally{keepText()}
    if(!current)return;
    obs=new MutationObserver(keepText);
    const wrap=el.closest('.el-select');if(wrap)obs.observe(wrap,{attributes:true,subtree:true,childList:true,characterData:true});
-   const target=document.getElementById(el.getAttribute('aria-controls')||'')?.closest('.el-select-dropdown');
+   const target=el.ownerDocument.getElementById(el.getAttribute('aria-controls')||'')?.closest('.el-select-dropdown');
    if(target)obs.observe(target,{attributes:true,subtree:true,childList:true,characterData:true});
    paint=requestAnimationFrame(keepText);delayed=setTimeout(keepText,420)
  }
@@ -94,13 +94,13 @@ const StudentSearch=(()=>{
    if(!owner)return;
    for(const input of document.querySelectorAll('.el-form-item .el-select input[role="combobox"]'))describe(input)
  }
- function install(){
-   document.addEventListener('input',onInput,true);
-   document.addEventListener('compositionstart',e=>{if(inputOf(e.target)){stop();composing=true}},true);
-   document.addEventListener('compositionend',()=>{composing=false},true);
-   document.addEventListener('focusout',e=>{if(e.target===current?.el||inputOf(e.target)){stop();composing=false}},true);
-   document.addEventListener('keydown',e=>{if(e.target===current?.el&&e.key==='Escape')stop()},true);
-   window.addEventListener('hashchange',()=>{stop();composing=false})
+ function install(doc=document){
+   doc.addEventListener('input',onInput,true);
+   doc.addEventListener('compositionstart',e=>{if(inputOf(e.target)){stop();composing=true}},true);
+   doc.addEventListener('compositionend',()=>{composing=false},true);
+   doc.addEventListener('focusout',e=>{if(e.target===current?.el||inputOf(e.target)){stop();composing=false}},true);
+   doc.addEventListener('keydown',e=>{if(e.target===current?.el&&e.key==='Escape')stop()},true);
+   doc.defaultView.addEventListener('hashchange',()=>{stop();composing=false})
  }
- return {install,refresh,translate}
+ return {install,refresh,translate,describe}
 })();

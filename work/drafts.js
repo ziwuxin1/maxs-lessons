@@ -2,31 +2,43 @@ const courses=['项目一','项目二','项目三','项目四','单项目','基�
 const progressList=['10%','20%','30%','40%','50%','60%','70%','80%','90%','100%','N/A'];
 const draftRows=()=>state.drafts.filter(d=>bucket==='unknown'?isUnknown(d):d.status===bucket).sort((a,b)=>b.start-a.start);
 const canTrash=d=>!!d&&d.teacher===owner&&['draft','unknown'].includes(d.status);
-function rowActions(d){
+function rowActions(d,blocked){
  const view=action('edit',d.status==='draft'?'编辑':'查看',d.id,'link');
  if(d.status==='trash')return view+action('trash-restore','恢复',d.id,'link');
  const card=action('draft-img','打卡图',d.id,'link')+action('draft-quick',ico('copy'),d.id,'icon','title="复制并保存打卡图" aria-label="复制并保存打卡图"');
- const trial=d.status==='draft'?action('trial',blocker(d)==='待选学号'?'选择学号':'试填',d.id,'link'):'';
+ const trial=d.status==='draft'?action('trial',blocked==='待选学号'?'选择学号':'试填',d.id,'link'):'';
  const other=isUnknown(d)?action('release','核实状态',d.id,'link'):action('duplicate','复制新建',d.id,'link');
- return view+card+trial+other+(canTrash(d)?action('remove','删除',d.id,'link bad','title="移入本机回收站"'):'')
+ return view+Approval.controls(d)+card+trial+other+(canTrash(d)?action('remove','删除',d.id,'link bad','title="移入本机回收站"'):'')
 }
 function draftsPage(){
  const rows=draftRows();const inDraft=bucket==='draft';
  const tabs=[['draft','草稿'],['unknown','需查证'],['done','已提交'],['trash','回收站']];
- selection=new Set(rows.filter(r=>selection.has(r.id)&&!blocker(r)).map(r=>r.id));
- return `<div class="between head"><div><h2>草稿箱</h2><p class="hint">${zoneName(displayZone)} · 本机保存 · 仅提交你明确勾选并确认的记录</p></div><div class="row">
+ const info=new Map();
+ for(const d of rows){
+   const b=blocker(d),inTrash=d.status==='trash';
+   const status=inTrash?(d.trashFrom==='unknown'?'原为需查证':'原为草稿'):
+     inDraft?(d.approved?Approval.status(d):b||'可提交'):isUnknown(d)?'需查证':'已提交';
+   info.set(d,{b,status,inTrash})
+ }
+ // A display sort must not reorder the existing selection or the review queue.
+ selection=new Set(rows.filter(r=>selection.has(r.id)&&!info.get(r).b).map(r=>r.id));
+ DraftColumns.orderLessons(rows,d=>info.get(d).status);
+
+ return `<div class="between head"><div><h2>草稿箱</h2><p class="hint">${zoneName(displayZone)} · 本机保存 · 手动预约提前 24 小时预填 · 仅提交已审核确认的记录</p></div><div class="row">
  ${Portal.ready()?action('capture','从当前表单存稿'):''}${action('new',ico('add')+'新建草稿','','primary')}</div></div>
- <div class="between"><div class="modes">${tabs.map(([k,n])=>action('bucket',n+' '+state.drafts.filter(d=>k==='unknown'?isUnknown(d):d.status===k).length,k,bucket===k?'sel':'')).join('')}</div>
- <div class="row">${inDraft&&rows.length?action('select-ready','勾选可提交项')+action('batch','批量提交（'+selection.size+'）','','primary',selection.size?'':'disabled'):''}${bucket==='unknown'?action('scan','同步全部记录并核对','','primary'):''}</div></div>
- ${rows.length?`<section class="grid-scroll"><table><thead><tr><th></th><th>学生与课程</th><th>${zoneName(displayZone)}</th><th>上课内容</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows.map(d=>{
- const b=blocker(d),inTrash=d.status==='trash';
- const stateText=inTrash?(d.trashFrom==='unknown'?'原为需查证':'原为草稿'):inDraft?b||'可提交':isUnknown(d)?'需查证':'已提交';
- return `<tr><td>${inDraft?`<input type="checkbox" data-check="${d.id}" aria-label="选择 ${esc(d.name)}" ${selection.has(d.id)?'checked':''} ${b?'disabled':''}>`:''}</td>
- <td>${tableCellInfo(d)}</td><td>${displayTime(d.start)}<span class="sub">${elapsed(d.minutes)}</span></td>
+ <div class="draftList"><div class="between"><div class="modes">${tabs.map(([k,n])=>action('bucket',n+' '+state.drafts.filter(d=>k==='unknown'?isUnknown(d):d.status===k).length,k,bucket===k?'sel':'')).join('')}</div>
+ <div class="row draftTools">${rows.length?DraftColumns.tools():''}${inDraft&&rows.length?action('select-ready','勾选可提交项')+action('batch','批量提交（'+selection.size+'）','','primary',selection.size?'':'disabled'):''}${bucket==='unknown'?action('scan','同步全部记录并核对','','primary'):''}</div></div>
+ ${rows.length?`<section class="draftTable"><div class="grid-scroll">${DraftColumns.header()}<tbody>${rows.map(d=>{
+ const {b,status,inTrash}=info.get(d);
+ const date=displayTime(d.start);
+ return `<tr>${inDraft?`<td class="draftPick"><input type="checkbox" data-check="${esc(d.id)}" aria-label="选择 ${esc(d.name)}" ${selection.has(d.id)?'checked':''} ${b?'disabled':''}></td>`:''}
+ <td><b>${esc(d.name||'待匹配')}</b></td><td>${esc(d.course||'课程未选')}</td><td>${esc(d.progress||'未填进度')}</td>
+ <td>${date.slice(0,10)} <span>${date.slice(11)}</span></td><td>${elapsed(d.minutes)}</td>
  <td class="notes">${esc(d.content?.slice(0,70))}${d.err&&!inTrash?`<p class="errline">${esc(b==='待选学号'?'有同名学生，请点「选择学号」核对教务档案':d.err)}</p>`:''}</td>
- <td class="${inTrash?'subtle':d.status==='done'||!b?'good':'warn'}">${esc(stateText)}</td>
- <td><div class="row smallgap">${rowActions(d)}</div></td></tr>`
- }).join('')}</tbody></table></section>`:empty(inDraft?'还没有草稿':'暂无记录',inDraft?action('tab','从约课日历创建','calendar','link'):'')}
+ <td class="${inTrash?'subtle':d.status==='done'||!b?'good':'warn'}">${esc(status)}</td>
+ <td><div class="row smallgap">${rowActions(d,b)}</div></td></tr>`
+ }).join('')}</tbody></table></div></section>`:empty(inDraft?'还没有草稿':'暂无记录',inDraft?action('tab','从我的课表创建','calendar','link'):'')}</div>
+
  <p class="hint">${bucket==='trash'?'回收站只保存在本机。恢复后，记录会回到原来的列表。':bucket==='unknown'?'请先核对教务记录，避免重复提交。删除只会将本机条目移入回收站，不影响教务记录和日历。':'“试填”只在独立表单里检查字段。提交前会重新核对老师、项目归属、学生、时间和重复课时。未下课、已跳过或有冲突的记录不会自动提交。'}</p>`
 }
 function reviewRemoval(id){
@@ -61,7 +73,7 @@ async function moveLocalItem(snapshot,restore){
      }else{
        current.trashFrom=from;current.status='trash';
      }
-     current.updated=Date.now()
+     delete current.approved;current.updated=Date.now()
    });
    selection.delete(snapshot.id);closePopup();render(true);
    toast(restore?'已恢复到「'+(snapshot.trashFrom==='unknown'?'需查证':'草稿')+'」':'已移入本机回收站，可随时恢复')
@@ -73,7 +85,7 @@ function editDraft(d){
  const choose=(label,k,opts)=>`<label>${label}<select name="${k}">${option('','暂未选择',d[k])}${optList([...new Set([...opts,d[k]].filter(Boolean))],d[k])}</select></label>`;
  const area=(s,k)=>formField(s,k,d[k],'',true,true);
  pop(frozen?'上课记录':existing?'编辑草稿':'新建草稿',`<div class="hint">${esc(owner)}老师 · ${esc(d.student||'提交前按完整姓名匹配教务档案')}</div>
- ${e?`<p class="hint">日历 · ${esc(e.name||e.title)}　<span id="event-clock">${zoneName(displayZone)} ${displayTime(e.start)}</span>　${e.minutes} 分钟　${eventStatus(e)[0]} ${!frozen&&!e.cancelled&&!e.skipped&&!e.missing?action('adopt','采用日历时间和姓名','','link'):''}</p>`:''}
+ ${e?`<p class="hint">日历 · ${esc(e.name||e.title)}　<span id="event-clock">${zoneName(displayZone)} ${displayTime(e.start)}</span>　${e.minutes} 分钟　${eventStatus(e)[0]} ${!frozen&&!e.cancelled&&!e.skipped&&!e.missing?action('adopt',e.source==='manual'?'采用预约时间、姓名和课程':'采用日历时间和姓名','','link'):''}</p>`:''}
  <div id="edit-fields" class="formgrid">${formField('学生姓名','name',d.name,'maxlength="80" list="names"')}<datalist id="names">${optList([...new Set(state.history.map(r=>r.name))])}</datalist>
  ${LessonTime.field()}
  ${choose('课程','course',courses)}${formField('上课时长（分钟）','minutes',d.minutes||'','type="number" min="1" max="1440"')}
@@ -103,6 +115,7 @@ function saveDraft(){
  const d={...editing},name=editField('name').value.trim();
  if(!name)fail('请填写学生姓名');
  if(name!==d.name)d.student='';
+ const booked=eventBy(d.eventKey);if(booked?.student&&booked.name===name)d.student=booked.student;
  d.name=name;d.minutes=Number(editField('minutes').value);d.start=LessonTime.draftValue(editField('date'));
  if(!d.start||d.start<946684800000||d.start>4102444800000||!Number.isInteger(d.minutes)||d.minutes<=0||d.minutes>1440)fail('请核对时间和时长');
  for(const k of ['course','progress','type','content','homework','note','last','next'])d[k]=editField(k).value.trim();
@@ -114,7 +127,7 @@ function saveDraft(){
  if((old?.updated||null)!==d.version||old&&old.status!=='draft')fail('这份记录已在其他页面变更，请重新打开');
  if(s.drafts.some(r=>r.id!==d.id&&r.status==='trash'&&sameSlot(d,r)))fail('回收站已有同名同时间记录，请先恢复并核对');
  if(s.drafts.some(r=>r.id!==d.id&&sameSlot(d,r)))fail('同名同时间的记录已存在，请编辑原草稿');
- delete d.version;d.updated=Date.now();
+ delete d.version;delete d.approved;if(old)delete old.approved;d.updated=Math.max(Date.now(),(old?.updated||0)+1);
  d.err=old?.err||'';
  if(d.err&&['student','name','course','progress','type','start','minutes','content','homework','last','next','note'].some(k=>old[k]!==d[k]))
    d.err='草稿已修改，请重新试填核对';
@@ -126,9 +139,17 @@ function capture(){
  if(!d.start||!d.name){openPanel('draft');editDraft(blankDraft({...d,start:d.start||Date.now(),minutes:d.minutes||60}));return}
  const old=state.drafts.find(r=>sameSlot(d,r));if(old&&old.status!=='draft')fail('此记录已处理，请在草稿箱核对');
  if(old&&!confirm('已有同一学生、同一时间的草稿。用当前教务表单更新它？'))return;
- const item=blankDraft({...old,...d,updated:Date.now()});if(old)Object.assign(old,item);else state.drafts.push(item);save();openPanel('draft');toast('原表单未提交，已存入本机草稿箱')
+ if(old)delete old.approved;const item=blankDraft({...old,...d,updated:Date.now()});if(old)Object.assign(old,item);else state.drafts.push(item);save();openPanel('draft');toast('原表单未提交，已存入本机草稿箱')
 }
 function draftAction(k,v){
+ if(k==='draft-sort'){
+   const left=$('.draftList .grid-scroll')?.scrollLeft||0;
+   DraftColumns.sort(v,true);render(true);
+   const grid=$('.draftList .grid-scroll');
+   if(grid)grid.scrollLeft=left;
+   $('.draftList [data-do="draft-sort"][data-v="'+v+'"]')?.focus({preventScroll:true});
+   return
+ }
  const d=draftBy(v);
  if(k==='new'||k==='add-on')editDraft(blankDraft(k==='add-on'?{start:ZonedClock.candidates(v+' 10:00',displayZone)[0]}:{}));
  if(k==='edit')editDraft(d);
@@ -150,5 +171,5 @@ function draftAction(k,v){
  editField('course').dispatchEvent(new Event('change'));
  $('#ref').textContent='取自 '+zoneName(displayZone)+' '+displayTime(r.start).slice(0,10)+'，请核对进度'
  }
- if(k==='adopt'){const e=eventBy(editing.eventKey);if(e.name)editField('name').value=e.name;editField('minutes').value=e.minutes;LessonTime.setDraft(editField('date'),e.start)}
+ if(k==='adopt'){const e=eventBy(editing.eventKey);if(e.name)editField('name').value=e.name;if(e.source==='manual'){editField('course').value=e.course||'';editField('course').dispatchEvent(new Event('change'))}editField('minutes').value=e.minutes;LessonTime.setDraft(editField('date'),e.start)}
 }

@@ -1,7 +1,7 @@
 const defaultSettings={match:'一对一',exclude:'80lv',aliases:'',auto:false,poll:false,content:'一对一作业与项目反馈',homework:'根据本次反馈修改并完善项目'};
 const defaults=()=>({events:[],history:[],drafts:[],scanned:0,synced:0,prefs:{...defaultSettings},syncNote:''});
 const uuid=()=>crypto.randomUUID();
-let owner='',state=defaults(),tab='board',agendaMonth=monthOf(Date.now()),selection=new Set(),bucket='draft',task=null,popup='',temporaryURL='',folderName='',editing=null,alertPending=false,fetching=false,queuedFeed='';
+let owner='',state=defaults(),tab='board',selection=new Set(),bucket='draft',task=null,popup='',temporaryURL='',folderName='',editing=null,alertPending=false,fetching=false,queuedFeed='';
 const namespace=(kind)=>'krecord-v1:'+encodeURIComponent(owner)+':'+kind;
 function ensureOwner(){if(!owner||owner!==Portal.teacher())fail('请先登录并确认当前上课老师。')}
 function load(){
@@ -113,7 +113,7 @@ function settings(){
  </div><p class="hint">多个词用逗号分隔。匹配 w/ 后的姓名，可将英文名映射为教务姓名。同步最近 90 天至未来 180 天。</p>
  ${ck('poll','教务页在前台时，每 30 分钟同步一次')}${ck('auto','为新识别的约课自动建草稿，不提交')}
  </section><section class="sect"><h3>新草稿模板</h3>${formField('上课内容','content',p.content,'',false,true)}${formField('作业布置','homework',p.homework,'',false,true)}${action('save-prefs','保存日历与模板','','primary')}</section></div>
- <div>${themePanel()}<section class="sect"><h3>打卡图</h3><b id="folder">${esc(folderName||'浏览器下载目录')}</b>
+ <div>${LessonTime.settings()}${themePanel()}<section class="sect"><h3>打卡图</h3><b id="folder">${esc(folderName||'浏览器下载目录')}</b>
  <div class="row">${action('folder','选择保存文件夹')}${action('forget','忘记目录','','link')}</div><p class="hint">上课明细的复制按钮只把打卡图放入剪贴板。要保存文件，请打开图片预览，点击「保存 PNG」。建议选择专用空文件夹，重名时会自动增加序号。</p></section>
  <section class="sect"><h3>本地数据</h3><p class="hint">工作台按当前老师姓名保存。草稿导出包含学生资料，请妥善保管。不会导出订阅链接或文件夹权限。</p>
  <div class="row">${action('backup','导出草稿')}${action('restore','导入草稿')}</div></section></div></div>`

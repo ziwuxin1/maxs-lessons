@@ -20,6 +20,13 @@ const Sync = (() => {
     const draft = blankDraft({
       name: clean(event.name), start: event.start, minutes: event.minutes, eventKey: event.key
     });
+    if(event.source==='manual'){
+      const ref=state.history?.find(r=>nameKey(r.name)===nameKey(event.name)&&(!event.course||r.course===event.course)&&r.start<event.start);
+      draft.student=event.student||'';
+      draft.course=event.course||ref?.course||'';
+      draft.progress=ref?.progress||'';
+      if(typeof completeProjectType==='function')completeProjectType(draft)
+    }
     state.drafts.push(draft);
     return draft;
   }
@@ -100,5 +107,5 @@ const Sync = (() => {
     for (const event of candidates) if (make(state, event)) stats.created++;
     return stats;
   }
-  return {merge, make};
+  return {merge, make, sameLesson};
 })();

@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         课录 · 麦壳思教学工作台
 // @namespace    local.maxs.lessons
-// @version      2.3.0
+// @version      2.7.9
 // @updateURL    none
 // @downloadURL  none
-// @description  整页上课记录、跨页多选、中美时区切换、学生拼音搜索、UE5 课程常用句、学生看板、Google 约课日历、草稿箱、打卡图与深色模式
+// @description  整页上课记录、学生报名班型与分组、跨页多选、中美时区切换、学生拼音搜索、UE5 课程常用句、学生看板、每周固定约课、手机日历订阅、Google 约课日历、草稿箱、打卡图与深色模式
 // @match        https://maxsacademyportal.com/*
 // @run-at       document-idle
 // @noframes
@@ -170,13 +170,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const bj=t=>Number.isFinite(t)?new Date(t+28800000).toISOString().slice(0,16).replace('T',' '):'';
 const fromBJ=s=>Date.parse(String(s).replace(' ','T')+'+08:00');
 let displayZone='bj';
-const zoneName=z=>z==='la'?'洛杉矶时间':'北京时间';
+const zoneName=z=>z==='la'?'洛杉矶时间':z==='bj'?'北京时间':ZonedClock.label(z);
 const displayTime=t=>displayZone==='bj'?bj(t):ZonedClock.format(t,displayZone);
 const monthOf=t=>displayTime(t).slice(0,7), day=86400000;
 function shift(m,n){const [y,i]=m.split('-').map(Number);return new Date(Date.UTC(y,i-1+n,1)).toISOString().slice(0,7)}
 const elapsed=n=>!Number.isFinite(n)?'待核对':(n>=60?Math.floor(n/60)+' 小时':'')+(n%60||!n?' '+(n%60)+' 分':'');
 const fmt=n=>Math.round(n*10)/10, action=(k,label,v='',c='',attr='')=>`<button type="button" data-do="${esc(k)}" data-v="${esc(v)}" class="${c}" ${attr}>${label}</button>`;
-const ico=(i,size=17)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${({board:'M4 19V9m8 10V4m8 15v-6',calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2',draft:'M13 4H4v16h16v-9M10 14l1-4 8-8 3 3-8 8z',settings:'M3 7h5m4 0h9M3 17h9m4 0h5M8 5v4h4V5zM12 15v4h4v-4z',close:'M6 6l12 12M6 18L18 6',sync:'M21 4v6h-6M3 20v-6h6M5 8a8 8 0 0 1 15 1M19 16a8 8 0 0 1-15-1',download:'M4 15v5h16v-5m-8 0V3m-5 7 5 5 5-5',moon:'M20 14A9 9 0 1 1 10 3a8 8 0 0 0 10 11z',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',add:'M12 4v16M4 12h16',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',copy:'M9 9h11v12H9zM15 5V3H4v12h2',check:'m4 12 5 5L20 6'})[i]}"/></svg>`;
+const ico=(i,size=17)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${({phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM10 18h4',google:'M5 4h14q2 0 2 2v13l-2 2H5q-2 0-2-2V6q0-2 2-2ZM8 2v4M16 2v4M3 9h18M8 13q4-1 2 2 2 3-2 2M14 14l2-1v4',imports:'M5 3h10l4 4v14H5zM12 9v8m-3-3 3 3 3-3',agendaList:'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5',board:'M4 19V9m8 10V4m8 15v-6',calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2',draft:'M13 4H4v16h16v-9M10 14l1-4 8-8 3 3-8 8z',settings:'M3 7h5m4 0h9M3 17h9m4 0h5M8 5v4h4V5zM12 15v4h4v-4z',close:'M6 6l12 12M6 18L18 6',sync:'M21 4v6h-6M3 20v-6h6M5 8a8 8 0 0 1 15 1M19 16a8 8 0 0 1-15-1',download:'M4 15v5h16v-5m-8 0V3m-5 7 5 5 5-5',moon:'M20 14A9 9 0 1 1 10 3a8 8 0 0 0 10 11z',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',add:'M12 4v16M4 12h16',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',copy:'M9 9h11v12H9zM15 5V3H4v12h2',check:'m4 12 5 5L20 6'})[i]}"/></svg>`;
 const logo=`<span class="logo"><svg viewBox="0 0 34 34" width="34" height="34"><rect width="34" height="34" rx="10" fill="var(--accent)"/><path d="M8 23V12l5-2v15zm7 2V8l5-2v17zm7-3v-9l5-2v9z" fill="var(--ink)"/></svg></span>`;
 const option=(v,t,c)=>`<option value="${esc(v)}" ${v===c?'selected':''}>${esc(t)}</option>`;
 const optList=(list,c)=>list.map(s=>option(s,s,c)).join('');
@@ -217,17 +217,19 @@ function themeInput(e){
 function downloadText(text,name,type='text/plain'){
  const url=URL.createObjectURL(new Blob([text],{type:type+';charset=utf-8'})); const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
 }
+const studentLabel=r=>OFFLINE?r.name:Enrollment.canonical(r.name);
 function csv(records){
  const cell=s=>{let x=String(s??''); if(/^\s*[+=@-]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'};
- const rows=[['学生','北京时间','课程','时长（分钟）','进度','原始时长','上课内容','作业'],...records.map(r=>[r.name,bj(r.start),r.course,r.minutes,r.progress,r.durationRaw,r.content,r.homework])];
+ const rows=[['学生','北京时间','课程','时长（分钟）','进度','原始时长','上课内容','作业',...(OFFLINE?[]:['报名班型'])],...records.map(r=>[studentLabel(r),bj(r.start),r.course,r.minutes,r.progress,r.durationRaw,r.content,r.homework,...(OFFLINE?[]:[Enrollment.group(r.name)])])];
  downloadText('\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'上课记录-'+bj(Date.now()).slice(0,10)+'.csv','text/csv')
 }
 let toastTimer;
 function toast(s,err=false){let x=$('#toast');x.textContent=s;x.className=err?'error':'';x.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>x.hidden=true,err?10500:5000)}
 function fail(s){throw new Error(s)}
 function titlebar(tab,subtitle=''){
- const tabs=OFFLINE?{board:'学生看板',settings:'外观'}:{board:'学生看板',calendar:'约课日历',draft:'草稿箱',settings:'设置'};
- return `<header><div class="brand">${logo}<div>课录<span>教学工作台</span></div></div><nav>${Object.entries(tabs).map(([k,v])=>action('tab',ico(k)+v+(k==='draft'&&subtitle?`<small>${subtitle}</small>`:''),k,k===tab?'sel':'')).join('')}</nav><div class="row">${OFFLINE?'':LessonTime.buttons(true)}${action('night',ico(isDark()?'sun':'moon',19),'','icon','title="切换明暗" aria-label="切换明暗"')}${OFFLINE?'':action('shut',ico('close',21),'','icon','title="收起" aria-label="收起"')}</div></header>`
+ const current=!OFFLINE&&isAgenda(tab)?'calendar':tab;
+ const tabs=OFFLINE?{board:'学生看板',settings:'外观'}:{board:'学生看板',calendar:'我的课表',draft:'草稿箱',settings:'设置'};
+ return `<header><div class="brand">${logo}<div>课录<span>教学工作台</span></div></div><nav>${Object.entries(tabs).map(([k,v])=>action('tab',ico(k)+v+(k==='draft'&&subtitle?`<small>${subtitle}</small>`:''),k,k===current?'sel':'')).join('')}</nav><div class="row">${OFFLINE?'':LessonTime.buttons(true)}${action('night',ico(isDark()?'sun':'moon',19),'','icon','title="切换明暗" aria-label="切换明暗"')}${OFFLINE?'':action('shut',ico('close',21),'','icon','title="收起" aria-label="收起"')}</div></header>`
 }
 function empty(text,extra=''){return `<div class="empty"><strong>${esc(text)}</strong>${extra}</div>`}
 function tableCellInfo(d){return `<b>${esc(d.name||'待匹配')}</b><span class="sub">${esc(d.course||'课程未选')} · ${esc(d.progress||'未填进度')}</span>`}
@@ -244,7 +246,7 @@ function onThemeAction(k,v){
  return true
 }
 
-let view={month:'',student:'',metric:'count',q:'',sort:'count',course:'',flag:false};
+let view={month:'',student:'',metric:'count',q:'',sort:'count',course:'',group:'',flag:false};
 const sumMinutes=rs=>rs.reduce((s,r)=>s+(r.minutes||0),0);
 function groupsOf(rs,key){
  const m=new Map();for(const r of rs){const k=key(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)}return m
@@ -255,18 +257,18 @@ function sameSlot(d,e){
 }
 const pending=r=>!Number.isFinite(r.minutes);
 function boardData(){
- const all=state.history, byName=groupsOf(all,r=>r.name), byTime=groupsOf(all,r=>JSON.stringify([r.name,r.start]));
+ const all=OFFLINE?state.history:Enrollment.visible(state.history), byName=groupsOf(all,studentLabel), byTime=groupsOf(all,r=>JSON.stringify([studentLabel(r),r.start]));
  const months=[...new Set(all.map(r=>monthOf(r.start)))].filter(Boolean).sort();
  if(view.month&&!months.includes(view.month))view.month='';
  const timeline=[];
  if(months.length){for(let s=months[0];s<=months.at(-1)&&timeline.length<240;s=shift(s,1))timeline.push(s)}
- const repeat=r=>byTime.get(JSON.stringify([r.name,r.start]))?.length>1;
+ const repeat=r=>byTime.get(JSON.stringify([studentLabel(r),r.start]))?.length>1;
  const search=view.q ? Pinyin.searchNames(byName.keys(),view.q) : null;
- const pool=all.filter(r=>(!view.course||r.course===view.course)&&(!view.flag||pending(r)||repeat(r))&&(!search||search.hits.has(r.name)));
- const specific=pool.filter(r=>!view.student||r.name===view.student), filtered=specific.filter(r=>!view.month||monthOf(r.start)===view.month);
- return {all,byName,months,timeline,repeat,pool,specific,filtered,students:groupsOf(filtered,r=>r.name),approximate:!!search?.approximate}
+ const pool=all.filter(r=>(!view.group||Enrollment.matches(r.name,view.group))&&(!view.course||r.course===view.course)&&(!view.flag||pending(r)||repeat(r))&&(!search||search.hits.has(studentLabel(r))));
+ const specific=pool.filter(r=>!view.student||studentLabel(r)===view.student), filtered=specific.filter(r=>!view.month||monthOf(r.start)===view.month);
+ return {all,byName,months,timeline,repeat,pool,specific,filtered,students:groupsOf(filtered,studentLabel),approximate:!!search?.approximate}
 }
-const markStudent=(r)=>action('person',esc(r.name),r.name,'link name');
+const markStudent=(r)=>action('person',esc(studentLabel(r)),studentLabel(r),'link name')+(OFFLINE?'':Enrollment.tag(studentLabel(r)));
 function trend(timeline,specific){
  const map=groupsOf(specific,r=>monthOf(r.start)), count=view.metric==='count';
  const points=timeline.map(m=>{const rows=map.get(m)||[];return {m,rows,n:count?rows.length:fmt(sumMinutes(rows)/60)}});
@@ -281,17 +283,18 @@ function boardCount(data){
  return (data.approximate?'拼音近似匹配 · ':'')+data.students.size+' 个姓名'
 }
 function matrix(data){
- return `<div class="between smallgap"><div class="row"><h3>学生记录</h3><span class="subtle" id="board-count" aria-live="polite">${boardCount(data)}</span></div><div class="row student-tools"><input id="find" aria-label="按姓名筛选" type="search" value="${esc(view.q)}" placeholder="搜索学生、拼音或首字母" autocomplete="off" spellcheck="false" class="search"><select id="sort" aria-label="学生排序">${[['count','按节数'],['time','按时长'],['last','最近上课'],['name','按姓名']].map(([k,s])=>option(k,s,view.sort)).join('')}</select></div></div>
+ return `<div class="between smallgap"><div class="row"><h3>学生记录</h3><span class="subtle" id="board-count" aria-live="polite">${boardCount(data)}</span></div><div class="row student-tools"><input id="find" aria-label="按姓名筛选" type="search" value="${esc(view.q)}" placeholder="搜索学生、拼音或首字母" autocomplete="off" spellcheck="false" class="search">${OFFLINE?`<select id="sort" aria-label="学生排序">${[['count','按节数'],['time','按时长'],['last','最近上课'],['name','按姓名']].map(([k,s])=>option(k,s,view.sort)).join('')}</select>`:BoardColumns.tools()}</div></div>
  <div id="matrix-results">${matrixResults(data)}</div>`
 }
 function matrixResults(data){
  const {pool,timeline}=data;
  const entries=[...data.students].map(([name,rs])=>({name,rs,latest:rs[0],minutes:sumMinutes(rs)}));
- entries.sort((a,b)=>(view.sort==='name'?a.name.localeCompare(b.name,'zh'):view.sort==='last'?b.latest.start-a.latest.start:view.sort==='time'?b.minutes-a.minutes:b.rs.length-a.rs.length)||b.minutes-a.minutes||b.latest.start-a.latest.start);
- const full=groupsOf(pool,r=>r.name), heat=Array.from(full,([name,rows])=>[name,groupsOf(rows,r=>monthOf(r.start))]), heatmap=new Map(heat), max=Math.max(1,...heat.flatMap(([,m])=>[...m.values()].map(rs=>rs.length)));
- return !entries.length?empty('没有符合条件的上课记录',action('clear','清除筛选','','link')):`<div class="grid-scroll"><table class="matrix"><thead><tr><th>学生</th><th>节数</th><th>累计时长</th><th class="heat"><div class="between"><span>${timeline[0]}</span><span>每月节数 · 浅 → 深</span><span>${timeline.at(-1)}</span></div></th><th>最近课程 · 进度</th><th>最近上课</th></tr></thead><tbody>${entries.map(({name,rs,latest,minutes})=>{
+ if(!OFFLINE)BoardColumns.order(entries);else entries.sort((a,b)=>(view.sort==='name'?a.name.localeCompare(b.name,'zh'):view.sort==='last'?b.latest.start-a.latest.start:view.sort==='time'?b.minutes-a.minutes:b.rs.length-a.rs.length)||b.minutes-a.minutes||b.latest.start-a.latest.start);
+ const full=groupsOf(pool,studentLabel), heat=Array.from(full,([name,rows])=>[name,groupsOf(rows,r=>monthOf(r.start))]), heatmap=new Map(heat), max=Math.max(1,...heat.flatMap(([,m])=>[...m.values()].map(rs=>rs.length)));
+ return !entries.length?empty('没有符合条件的上课记录',action('clear','清除筛选','','link')):`<div class="grid-scroll">${OFFLINE?`<table class="matrix"><thead><tr><th>学生</th><th>节数</th><th>累计时长</th><th class="heat"><div class="between"><span>${timeline[0]}</span><span>每月节数 · 浅 → 深</span><span>${timeline.at(-1)}</span></div></th><th>最近课程 · 进度</th><th>最近上课</th></tr></thead>`:BoardColumns.header(timeline)}<tbody>${entries.map(({name,rs,latest,minutes,group},index)=>{
  const lookup=heatmap.get(name);
- return `<tr><td>${markStudent(latest)}</td><td><strong>${rs.length}</strong></td><td>${elapsed(minutes)}${rs.some(pending)?'<span class="warn" title="有时长待核对">*</span>':''}</td><td class="heat"><div class="tiles">${timeline.map(m=>{
+ const split=!OFFLINE&&view.sort==='group'&&index>0&&entries[index-1].group!==group;
+ return `<tr${split?' class="groupStart"':''}><td>${OFFLINE?markStudent(latest):`<div class="matrixPerson">${action('person',esc(name),name,'link name',`title="${esc(name)}"`)}${action('book-student','约课',name,'link bookStudent',`aria-label="为${esc(name)}约课"`)}</div></td><td>${Enrollment.tag(name)}`}</td><td><strong>${rs.length}</strong></td><td>${elapsed(minutes)}${rs.some(pending)?'<span class="warn" title="有时长待核对">*</span>':''}</td><td class="heat"><div class="tiles">${timeline.map(m=>{
  const n=lookup.get(m)?.length||0;return action('drill','',JSON.stringify([name,m]),'tile'+(view.month===m?' current':''),`title="${esc(name+' · '+m+' · '+n+' 节')}" aria-label="${esc(name+' '+m+' '+n+' 节')}" ${n?`style="background:color-mix(in srgb,var(--accent) ${Math.round(18+82*n/max)}%,var(--soft))"`:'disabled'}`)
  }).join('')}</div></td><td>${progressCell(latest)}</td><td class="subtle">${displayTime(latest.start).slice(0,10)}</td></tr>`
  }).join('')}</tbody></table></div>`
@@ -300,25 +303,27 @@ function progressCell(r){
  const pct=/^\d+%$/.test(r.progress)?Math.min(100,parseInt(r.progress)):0;
  return `<div class="pbar"><div class="between"><span>${esc(r.course||'未填课程')}</span><b>${esc(r.progress||'—')}</b></div><div><i style="width:${pct}%"></i></div></div>`
 }
-function detailList({filtered,repeat,all}){
+function detailList({filtered,repeat}){
  if(!filtered.length)return empty('这个时间段没有记录',action('clear','查看全部','','link'));
- return `<div class="between"><h3>${esc(view.student||'课时')}明细</h3><span class="hint">按${zoneName(displayZone)}倒序排列</span></div><div class="grid-scroll"><table class="details"><thead><tr><th>上课时间</th><th>学生</th><th>课程 · 进度</th><th>时长</th>${OFFLINE?'':'<th>本节反馈</th>'}<th>核对</th></tr></thead><tbody>${filtered.map(r=>`<tr><td>${displayTime(r.start)}</td><td>${markStudent(r)}</td><td>${progressCell(r)}</td><td>${pending(r)?esc(r.durationRaw):elapsed(r.minutes)}</td>${OFFLINE?'':`<td class="notes">${esc(r.content)}${r.homework?`<span class="sub">作业 · ${esc(r.homework)}</span>`:''}${action('details-card','预览',all.indexOf(r),'link')+action('details-quick','复制并保存',all.indexOf(r),'link')}</td>`}<td class="warn">${pending(r)?'时长缺单位':repeat(r)?'同一时间':' '}</td></tr>`).join('')}</tbody></table></div>`
+ return `<div class="between"><h3>${esc(view.student||'课时')}明细</h3><span class="hint">按${zoneName(displayZone)}倒序排列</span></div><div class="grid-scroll"><table class="details"><thead><tr><th>上课时间</th><th>学生${OFFLINE?'':' · 报名班型'}</th><th>课程 · 进度</th><th>时长</th>${OFFLINE?'':'<th>本节反馈</th>'}<th>核对</th></tr></thead><tbody>${filtered.map(r=>`<tr><td>${displayTime(r.start)}</td><td>${markStudent(r)}</td><td>${progressCell(r)}</td><td>${pending(r)?esc(r.durationRaw):elapsed(r.minutes)}</td>${OFFLINE?'':`<td class="notes">${esc(r.content)}${r.homework?`<span class="sub">作业 · ${esc(r.homework)}</span>`:''}${action('details-card','预览',state.history.indexOf(r),'link')+action('details-quick','复制并保存',state.history.indexOf(r),'link')}</td>`}<td class="warn">${pending(r)?'时长缺单位':repeat(r)?'同一时间':' '}</td></tr>`).join('')}</tbody></table></div>`
 }
 function boardMetrics({filtered:rs,students}){
  const n=students.size, total=sumMinutes(rs);
- const latest=groupsOf(rs,r=>JSON.stringify([r.name,r.course]));
+ const latest=groupsOf(rs,r=>JSON.stringify([studentLabel(r),r.course]));
  const done=[...latest.values()].filter(g=>g[0].progress==='100%').length;
  return `${[['学生姓名',n,'个'],['上课次数',rs.length,'节'],['已知总时长',Math.floor(total/60),'小时 '+total%60+' 分'],['最近进度为 100%',done,'门']].map(([title,n,u])=>`<article><span>${title}</span><div><strong>${n}</strong> ${u}</div></article>`).join('')}`
 }
-const hasBoardFilters=()=>!!(view.month||view.student||view.q||view.course||view.flag);
+const hasBoardFilters=()=>!!(view.month||view.student||view.q||view.course||view.group||view.flag);
 function board(){
  const data=boardData(),{all,months,timeline,byName,specific,repeat}=data;
  const bad=all.filter(pending).length, dup=all.filter(repeat).length;
- const info=all.length?`${displayTime(all.at(-1).start).slice(0,10)} 至 ${displayTime(all[0].start).slice(0,10)}　·　${OFFLINE?'离线快照':'已同步'} ${all.length} 条${!OFFLINE&&state.scanned?'　·　'+displayTime(state.scanned)+' 更新':''}`:'从「我的上课记录」读取所有分页，按老师分别保存在本机。';
- if(!all.length)return `<div class="between"><h2>学生看板</h2></div>${empty('还没有导入上课记录',`<p>${info}</p>${action('scan',ico('sync')+'读取全部记录','','primary')}`)}`;
+ const info=all.length?`${displayTime(all.at(-1).start).slice(0,10)} 至 ${displayTime(all[0].start).slice(0,10)}　·　${OFFLINE?'离线快照':'已同步'} ${state.history.length} 条${state.history.length!==all.length?'　·　显示 '+all.length+' 条':''}${!OFFLINE&&state.scanned?'　·　'+displayTime(state.scanned)+' 更新':''}`:'从「我的上课记录」读取所有分页，按老师分别保存在本机。';
+ if(!all.length&&state.history.length)return `<div class="between"><h2>学生看板</h2></div>${empty("学生已全部隐藏",action("manage-classes","管理班型"))}`;
+ if(!all.length)return `<div class="between"><h2>学生看板</h2>${OFFLINE?'':action('manage-classes','管理班型')}</div>${empty('还没有导入上课记录',`<p>${info}</p>${action('scan',ico('sync')+'读取全部记录','','primary')}`)}`;
  return `<div class="between head"><div><h2>${esc(view.student||'学生看板')}</h2><div class="hint">${info}</div></div><div class="row">
- ${OFFLINE?'':action('scan',ico('sync')+'同步全部记录')}${action('csv',ico('download')+'导出明细','','primary')}</div></div>
- <div class="row filters"><select aria-label="按学生筛选" id="student">${option('','全部学生',view.student)}${optList([...byName.keys()].sort((a,b)=>a.localeCompare(b,'zh')),view.student)}</select>
+ ${OFFLINE?'':action('manage-classes','管理班型')+action('scan',ico('sync')+'同步全部记录')}${action('csv',ico('download')+'导出明细','','primary')}</div></div>
+ ${OFFLINE?'':Enrollment.tabs(byName,view.group)}
+ <div class="row filters"><select aria-label="按学生筛选" id="student">${option('','全部学生',view.student)}${optList([...byName.keys()].filter(n=>!view.group||Enrollment.matches(n,view.group)).sort((a,b)=>a.localeCompare(b,'zh')),view.student)}</select>
  <select id="monthFilter" aria-label="按月份筛选">${option('','全部月份',view.month)}${optList(months.slice().reverse(),view.month)}</select>
  <select id="courseFilter" aria-label="按课程筛选">${option('','全部课程',view.course)}${optList([...new Set(all.map(r=>r.course))].filter(Boolean),view.course)}</select>
  ${action('clear','清除筛选','','link','id="board-clear"'+(hasBoardFilters()?'':' hidden'))}<span class="push"></span>
@@ -326,21 +331,26 @@ function board(){
  <div class="metrics" id="board-metrics">${boardMetrics(data)}</div>
  <section><div class="between"><div class="row"><h3>授课趋势</h3><span class="subtle">${esc(view.month||'按月统计')} · 点击柱形筛选</span></div><div class="modes">${['count','hours'].map((m,i)=>action('metric',i?'小时':'节数',m,view.metric===m?'sel':'')).join('')}</div></div><div class="chart-scroll" id="board-chart">${trend(timeline,specific)}</div></section>
  <section id="matrix">${view.student||view.flag?detailList(data):matrix(data)}</section>
- <p class="hint">按系统姓名分组，进度取所选时段内各课程的最新记录。时间均为${zoneName(displayZone)}。${bad?'缺单位的时长不计入总时长。':''}${dup?'同人同时间的多条记录均按原样统计。':''}</p>`
+ <p class="hint">${OFFLINE?'':'班型人数按已同步的全部姓名统计。'}按系统姓名分组，进度取所选时段内各课程的最新记录。时间均为${zoneName(displayZone)}。${bad?'缺单位的时长不计入总时长。':''}${dup?'同人同时间的多条记录均按原样统计。':''}</p>`
 }
 function boardAction(k,v){
- if(k==='month')view.month=v===view.month?'':v;
+ if(k==='matrix-sort'){BoardColumns.sort(v,true);return true}
+ if(k==='reset-order'){(tab==='draft'?DraftColumns:tab==='records'?LedgerColumns:BoardColumns).resetOrder();return true}
+ if(k==='reset-widths'){(tab==='draft'?DraftColumns:tab==='records'?LedgerColumns:BoardColumns).reset();return true}
+ if(k==='by-class'){view.group=v;view.student='';view.flag=false}
+ else if(k==='month')view.month=v===view.month?'':v;
  else if(k==='person'){view.student=v;view.q='';view.flag=false}
  else if(k==='drill'){[view.student,view.month]=JSON.parse(v);view.q=''}
  else if(k==='metric')view.metric=v;
- else if(k==='issues'){view.flag=!view.flag;view.student=view.month=view.course=view.q=''}
- else if(k==='clear')Object.assign(view,{student:'',q:'',month:'',course:'',flag:false});
+ else if(k==='issues'){view.flag=!view.flag;view.group=view.student=view.month=view.course=view.q=''}
+ else if(k==='clear')Object.assign(view,{student:'',q:'',month:'',course:'',group:'',flag:false});
  else if(k==='csv'){csv(boardData().filtered);return true}
  else return false;
  render();return true;
 }
 function boardChange(e){
  const id=e.target.id, key={student:'student',monthFilter:'month',sort:'sort',courseFilter:'course'}[id];if(!key)return;
+ if(key==='sort'&&!OFFLINE){BoardColumns.sort(e.target.value,false);return}
  view[key]=e.target.value;
  if(key==='sort'){$('#matrix-results').innerHTML=matrixResults(boardData());return}
  if(key==='student'){view.q='';view.flag=false}
@@ -361,12 +371,549 @@ function boardSearch(e){
  $('#board-count').textContent=boardCount(data);
  $('#board-metrics').innerHTML=boardMetrics(data);
  $('#board-chart').innerHTML=trend(data.timeline,data.specific);
- $('#matrix-results').innerHTML=matrixResults(data)
+ $('#matrix-results').innerHTML=matrixResults(data);
+ if(!OFFLINE)BoardColumns.mount()
 }
 const css=":host{font:14px/1.55 \"Segoe UI\",\"Microsoft YaHei UI\",\"PingFang SC\",sans-serif;color:var(--text);font-variant-numeric:tabular-nums;text-align:left;letter-spacing:0}\n*{box-sizing:border-box} [hidden]{display:none!important}h2,h3,p{margin:0}h2{font-size:26px;font-weight:720;letter-spacing:-.5px}h3{font-size:16px}small,.sub,.hint,.subtle{color:var(--muted);font-size:12px;font-weight:400}.sub{display:block;margin-top:2px}.hint{margin-top:5px;line-height:1.8}.warn{color:var(--warn)}.good{color:var(--good)}.bad{color:var(--bad)}.push{margin-left:auto}.row,.between,.brand,nav,header,.inline,.modes,.tiles,.logo{display:flex;align-items:center}.row,.between{gap:10px;flex-wrap:wrap}.between{justify-content:space-between}.smallgap{gap:6px}.spread>*{flex:1}\nbutton,input,select,textarea{font:inherit;color:inherit;min-width:0;line-height:1.35;border-radius:9px;border:1px solid var(--line);padding:9px 12px;background:var(--panel);outline-offset:3px}select,button,input[type=checkbox],input[type=color],input[type=range]{cursor:pointer;accent-color:var(--accent)}button{display:inline-flex;align-items:center;gap:6px;justify-content:center;font-weight:550;font-size:13px;white-space:nowrap;transition:background-color .15s,color .15s}button:hover:not(:disabled),button.sel{background-color:var(--trans);color:var(--accent);border-color:transparent}button:disabled{cursor:default;opacity:.46}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent)}\nbutton.primary,.primary:hover:not(:disabled){color:var(--ink);background:var(--accent);border:1px solid transparent}button.primary:hover:not(:disabled){filter:brightness(1.07)}button.link,button.icon,.modes button,nav button{border:0;background:none}button.link{color:var(--accent);padding:3px 5px;white-space:normal}button.icon{padding:8px;color:var(--muted)}button.attention{background:transparent;border:none;color:var(--warn);font-weight:450;font-size:12px}.attention.active{outline:1px solid var(--warn)}.modes{padding:3px;background:var(--soft);border-radius:10px;gap:2px;flex-wrap:wrap}.modes button{color:var(--muted);padding:6px 12px}.modes button.sel{background:var(--panel);box-shadow:0 1px 4px #0e22401c;color:var(--accent)}\nbutton.link.bad,button.bad{color:var(--bad)}button.link.bad:hover{background:color-mix(in srgb,var(--bad) 9%,transparent)}.trash-info{margin:16px 0 10px;padding:14px 16px;border-radius:10px;background:var(--soft);line-height:1.9}\n#app{background:var(--bg);color:var(--text);scrollbar-color:var(--line) transparent}\n#app.full{min-height:100vh}#app.floating{position:fixed;inset:max(12px,3vh) max(12px,calc(50vw - 635px));border-radius:20px;overflow:auto;box-shadow:0 28px 90px #05142e4a;overscroll-behavior:contain;isolation:isolate}\n#scrim{position:fixed;inset:0;background:#06173080;backdrop-filter:blur(4px)}\nheader{background:var(--panel);border-bottom:1px solid var(--line);padding:0 max(28px,calc(50% - 600px));height:72px;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:3}\n.brand{font-weight:760;letter-spacing:.5px;font-size:19px;gap:10px;white-space:nowrap}.brand span:not(.logo){border-left:1px solid var(--line);margin-left:14px;padding-left:14px;font-size:13px;font-weight:500;color:var(--muted)}\nnav{gap:8px}nav button{font-size:14px;color:var(--muted);padding:10px 14px}nav small{background:var(--accent);color:var(--ink);padding:0 5px;border-radius:5px}\nmain{width:min(calc(100% - 56px),1200px);margin:0 auto;padding:28px 0 42px}.head{margin-bottom:20px}.filters{margin-bottom:18px}.filters select,.search,#sort{font-size:13px;padding:8px 10px}.search{width:165px}.row.student-tools{flex-wrap:nowrap;max-width:100%}#find{width:198px;min-width:0}#sort{flex:none}@media(max-width:440px){.row.student-tools{flex-wrap:wrap}#find{max-width:100%}}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}\nsection,article,.sect,.empty,.box{border-radius:15px;border:1px solid var(--line);background:var(--panel)}section,.sect{padding:20px 23px;margin-top:17px}.sect{display:flex;flex-direction:column;gap:14px;min-width:0}.sect .hint{margin-top:0}.empty{padding:55px 16px;text-align:center;display:grid;gap:12px;justify-items:center;color:var(--muted)}\narticle{padding:17px 22px;color:var(--muted);font-size:13px}article strong{font-size:30px;color:var(--text);font-weight:650;margin-right:3px;letter-spacing:-.6px}article:first-child{background:var(--accent);border-color:transparent}article:first-child,article:first-child strong{color:var(--ink)}\n.chart-scroll,.grid-scroll{overflow:auto;margin-top:15px}.trend{display:flex;margin:10px 0 29px;height:138px;gap:3px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(0deg,transparent 0 calc(33.333% - 1px),var(--line) calc(33.333% - 1px) 33.333%)}\n.bar{position:relative;align-items:end;flex:1;padding:0;border:none;border-radius:0;background:transparent}.bar:hover:not(:disabled){background:transparent}.stem{display:block;border-radius:5px 5px 0 0;width:57%;max-width:46px;background:color-mix(in srgb,var(--accent) 48%,var(--panel));position:relative}.peak .stem,.bar:hover .stem{background:var(--accent)}.dim .stem{opacity:.68}.stem span{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:12px;color:var(--text)}.axis{position:absolute;top:calc(100% + 9px);font-size:11px;color:var(--muted);font-weight:450}.peak .axis,.peak .stem span{color:var(--accent);font-weight:bold}\ntable{border-spacing:0;width:100%;text-align:left;font-size:13px}th{font-size:12px;color:var(--muted);font-weight:500;background:var(--soft);white-space:nowrap}td,th{padding:11px 13px;vertical-align:middle}td{border-bottom:1px solid var(--line);white-space:nowrap}tbody tr:last-child td{border-bottom:none}tbody tr:hover{background:color-mix(in srgb,var(--soft) 60%,var(--panel))}td.notes{white-space:pre-line;min-width:200px;max-width:380px;overflow-wrap:anywhere}th:first-child{border-radius:8px 0 0 8px}th:last-child{border-radius:0 8px 8px 0}.heat{min-width:290px;width:39%}.tiles{gap:4px}.tile{height:17px;min-width:9px;border-radius:4px;padding:0;flex:1;border:none;background:var(--soft)}.tile:disabled{opacity:1}.tile.current,.tile:hover:not(:disabled){outline:1px solid var(--accent);outline-offset:1px}button.name{color:var(--text);font-size:14px;font-weight:600;white-space:nowrap;padding:2px 0}\n.pbar{font-size:12px;min-width:110px;max-width:180px}.pbar b{color:var(--accent);font-size:12px}.pbar>div+div{height:4px;border-radius:3px;background:var(--soft);margin-top:4px}.pbar i{display:block;height:100%;border-radius:3px;background:var(--accent)}\nlabel{display:block;font-size:13px;font-weight:500}label:not(.inline)>input,label>textarea,label>select{display:block;margin-top:5px;width:100%}label input[type=color]{padding:3px;height:34px}textarea{resize:vertical;min-height:74px}.inline{gap:6px;font-weight:400}input[type=checkbox]{width:16px;height:16px;margin:0}.swatch{width:27px;height:27px;border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line);border-radius:50%}\n#toast{position:fixed;bottom:36px;max-width:min(90vw,620px);padding:12px 20px;left:50%;transform:translateX(-50%);border-radius:12px;box-shadow:0 7px 28px #0717332c;background:var(--text);color:var(--panel);z-index:15;white-space:pre-wrap;overflow-wrap:anywhere}#toast.error{background:#932d37;color:white}\n\n#pop:not([hidden]){position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:#08162988;padding:12px}\n.box{width:min(690px,96vw);max-height:92vh;overflow:auto;padding:22px;overscroll-behavior:contain}.box.large{width:min(990px,96vw)}.box h3{font-size:18px}.box .bottom{position:sticky;bottom:-22px;background:var(--panel);border-top:1px solid var(--line);margin-top:20px;padding:15px 0 4px}\n.preview{margin:12px auto;display:block;width:min(100%,420px,calc(69vh - 118px));border-radius:10px}.grid2,.formgrid{display:grid;gap:14px;grid-template-columns:1fr 1fr}.formgrid{margin-top:14px}.fullrow{grid-column:1/-1}.calendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}.day,.dow{background:var(--panel);padding:9px}.dow{text-align:center;background:var(--soft);font-size:12px;color:var(--muted)}.day{min-height:96px;overflow:hidden}.off{background:var(--soft);color:var(--muted)}.today{box-shadow:inset 0 0 0 2px var(--accent)}.event,.event:disabled{display:block;width:100%;font-size:12px;margin-top:4px;text-align:left;overflow:hidden;text-overflow:ellipsis;padding:5px 6px;border:0;background:var(--trans);color:var(--accent);border-radius:5px}.event.skipped{text-decoration:line-through;color:var(--muted);background:var(--soft)}.event.sent{color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--panel))}.event.held{color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--panel))}.errline{font-size:12px;color:var(--warn);margin:7px 0}.slot{font-weight:600}.frame{display:block;width:100%;height:min(49vh,540px);border:1px solid var(--line);border-radius:12px;margin-top:10px;background:white}.log{white-space:pre-line;max-height:24vh;overflow:auto;font-size:13px;line-height:1.9;margin:12px 0}\n@media(max-width:930px){header{padding:0 15px}.brand span:not(.logo){display:none}nav{gap:0}nav button{padding:9px}.metrics{gap:8px}article{padding:12px}main{width:calc(100% - 28px)}.grid2{grid-template-columns:1fr}.box{padding:16px}section{padding:14px}.day{padding:4px}}\n@media(max-width:690px){header{flex-wrap:wrap;height:auto;padding:10px;gap:6px}nav{width:100%;order:3;justify-content:space-around}nav button{font-size:13px}nav svg{display:none}.metrics{grid-template-columns:1fr 1fr}.head{margin-bottom:12px}h2{font-size:22px}.formgrid{grid-template-columns:1fr}.day{min-height:68px;font-size:12px}.event{font-size:10px;padding:4px 2px}.calendarGrid{min-width:620px}#app.floating{inset:4px}.brand span:not(.logo){display:inline}.push{display:none}.btns{flex-wrap:wrap}.box .bottom{bottom:-16px}.row{gap:6px}}\n@media print{header,button:not(.name,.bar,.tile),.filters,.search,select{display:none!important}.grid-scroll,.chart-scroll,main{overflow:visible;width:100%}tr,article{break-inside:avoid}*{print-color-adjust:exact}}\n.phrase-field{position:relative;min-width:0}.phrase-field>label{line-height:24px}.phrase-field>textarea{display:block;width:100%;margin-top:5px;font-size:13px;font-weight:500}";
-const deskCSS="/* The online records page occupies the document. The old #app stays mounted only for its native actions. */\n:host(.inpage){display:block!important;position:relative!important;inset:auto!important;width:100%!important;height:auto!important;z-index:auto!important}\n#app.workspace{--side:225px;--edge:clamp(22px,2.6vw,54px);--width:1640px;display:grid;grid-template-columns:var(--side) minmax(0,1fr);height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;font-family:\"Segoe UI Variable\",\"Segoe UI\",\"Microsoft YaHei UI\",\"PingFang SC\",sans-serif;font-variant-numeric:tabular-nums}\n#app.workspace>*{min-width:0}\n.workspace button{transition:background .15s,border-color .15s,color .15s}\n.workspace h2{font-size:26px;letter-spacing:.01em;font-weight:700;line-height:1.3}\n.workspace h3{font-size:16px;font-weight:660}\n.workspace section,.workspace .sect,.workspace article{border-radius:14px;box-shadow:0 2px 4px #0e244205}\n.workspace button svg,.workspace .row svg{flex-shrink:0}\n.workspace .paper{min-width:0;position:relative}\n.workspace main,.roof{width:calc(100% - 2 * var(--edge));max-width:var(--width);margin:0 auto}\n.workspace main{padding:29px 0 48px}\n.workspace .head{margin:0 0 22px;gap:14px}\n.workspace .head button{min-height:38px;padding:9px 15px}\n.workspace .pageTitle{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}\n.stamp{font-size:12px;color:var(--muted)}\n.workspace aside{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:12px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;border-right:1px solid var(--line);background:var(--panel);padding:0 16px;z-index:2}\n.identity{display:flex;align-items:center;gap:11px;font-weight:750;font-size:21px;letter-spacing:1px;padding:24px 11px 18px}\n.symbol{background:var(--accent);color:var(--ink);display:grid;place-items:center;border-radius:11px;width:37px;height:37px}\n.rail{display:grid;width:auto;gap:5px;order:initial}\n.rail button{justify-content:flex-start;text-align:left;flex:1;width:100%;gap:13px;padding:13px 15px;font-weight:500;font-size:14px;letter-spacing:.01em;color:var(--muted)}\n.rail button.sel{font-weight:660;color:var(--accent)}\n.rail button small,.schedule h3 small{font-weight:600;background:var(--trans);color:var(--accent);border-radius:6px;margin-left:auto;padding:2px 6px;font-size:11px}\n.rail.native button small{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--panel))}\n.railTitle{border-top:1px solid var(--line);color:var(--muted);font-size:11px;letter-spacing:.08em;margin:14px 13px 0;padding:23px 2px 1px}\n.profile{display:flex;gap:10px;margin-top:auto;align-items:center;border-top:1px solid var(--line);padding:20px 8px}\n.profile small{display:block;font-size:11px}\n.profile button{margin-left:auto}\n.roof{height:64px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}\n.dateLabel,.roofActions{font-size:13px;color:var(--muted)}\n.dateLabel span{font-size:12px;font-weight:400;border-left:1px solid var(--line);padding-left:12px}\n.roofActions button.online{font-size:12px;padding:7px 9px;background:transparent;border:0;font-weight:450}\n.online i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-right:3px}\n.online.connected i{background:var(--good)}\n.roofActions .old{color:var(--text);padding:7px 12px;background:var(--panel);font-size:13px}\n.overviewGrid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr);gap:18px}\n.overviewGrid section{margin:0;min-width:0;display:flex;flex-direction:column;height:258px;padding:19px 24px}\n.overviewGrid section.overview{background:linear-gradient(118deg,var(--panel) 16%,color-mix(in srgb,var(--accent) 4%,var(--panel)))}\n.overview .modes{background:var(--soft);padding:3px}\n.overview .modes button{font-size:12px;padding:4px 13px;border-radius:6px}\n.totals{padding:11px 0 0;display:flex;align-items:center}\n.totals>div{white-space:nowrap;min-width:26%;display:block;font-size:12px;color:var(--muted);padding-right:clamp(16px,3vw,50px)}\n.totals>div+div{padding-left:clamp(16px,3vw,50px);position:relative}\n.totals>div+div:before{content:\"\";position:absolute;top:8px;bottom:8px;left:0;width:1px;background:var(--line)}\n.totals span{display:block;font-size:12px}\n.totals b{font-size:29px;line-height:1.35;font-weight:650;color:var(--text);letter-spacing:-.03em;margin-right:5px}\n.spark{display:flex;flex:1;align-items:stretch;margin:12px 0 22px;border-bottom:1px solid var(--line);position:relative}\n.spark:before,.spark:after{content:\"\";position:absolute;left:0;right:0;border-top:1px dashed var(--line);opacity:.75;top:35%;pointer-events:none}\n.spark:after{top:68%}\n.spark .datum{display:flex;position:relative;align-items:flex-end;flex:1;padding:0;border:0;background:none;color:var(--muted);border-radius:5px;overflow:visible;z-index:1}\n.spark .datum:hover{background:none}\n.spark .col{display:block;width:52%;max-width:46px;position:relative;border-radius:5px 5px 1px 1px;background:color-mix(in srgb,var(--accent) 40%,var(--panel));transition:background-color .16s}\n.datum.hot .col,.datum:hover .col{background:var(--accent)}\n.spark b,.spark .label{position:absolute;white-space:nowrap;left:50%;transform:translateX(-50%);font-size:11px;font-weight:500}\n.spark b{bottom:calc(100% + 3px);color:var(--text)}\n.spark .label{display:block;top:calc(100% + 7px)}\n.spark .hot b,.spark .hot .label,.spark .datum:hover b{color:var(--accent);font-weight:700}\n.schedule h3 small{vertical-align:2px;margin-left:5px}\n.scheduleList{flex:1;overflow:auto;min-height:0;margin-top:7px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}\n.schedule .appointment{display:flex;justify-content:flex-start;width:100%;text-align:left;background:none;border:none;padding:11px 5px;gap:15px;min-height:63px}\n.schedule .appointment+.appointment{border-top:1px solid var(--line);border-radius:0}\n.appointment span{display:block;font-weight:600;font-size:14px}\n.appointment span.times{font-size:14px;letter-spacing:.02em;font-weight:600}\n.appointment small{display:block;font-size:12px;margin-top:3px;font-weight:400}\n.appointment .eventName{border-left:3px solid var(--accent);padding-left:13px;overflow:hidden;text-overflow:ellipsis}\n.appointment:nth-child(2n) .eventName{border-color:var(--good)}\n.appointment .tag{margin-left:auto;color:var(--accent);background:var(--trans);padding:4px 9px;border-radius:6px;font-weight:500;font-size:12px}\n.appointment .tag.sent{color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--panel))}\n.appointment .tag.held{color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--panel))}\n.dayEmpty{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;color:var(--muted);font-size:13px}\n.schedule .reviewLine{justify-content:flex-start;gap:9px;padding:10px 12px;border:0;color:var(--warn);background:color-mix(in srgb,var(--warn) 9%,var(--panel));font-weight:500;font-size:12px}\n.schedule .reviewLine span+svg{margin-left:auto}\n.schedule .reviewLine.plain{color:var(--accent);background:var(--trans)}\n.workspace section.ledger{padding:0;overflow:hidden;margin-top:20px;scroll-margin-top:20px}\n.tools{padding:18px 24px;gap:12px}\n.tools #hits{font-size:12px;color:var(--muted)}\n.queries>*{font-weight:450}\n.queries input,.queries select,.queries button:not(.link){font-weight:450;font-size:13px;height:35px;border-radius:8px;padding:6px 11px}\n.query{position:relative}\n.queries input{width:235px;padding-left:33px;background:var(--bg)}\n.query svg{position:absolute;top:9px;left:11px;color:var(--muted)}\n.queries select{min-width:108px}\n.queries button.link{font-size:12px}\n.ledger .grid-scroll{margin:0}\n.ledger .empty{border:0}\n.ledger .lessonRows{text-align:left;width:100%;font-size:13px}\n.lessonRows th{font-weight:500;background:color-mix(in srgb,var(--soft) 68%,var(--panel));font-size:12px;border-radius:0;border-block:1px solid var(--line);padding:11px 13px}\n.lessonRows td:first-child,.lessonRows th:first-child{padding-left:24px}\n.lessonRows td:last-child,.lessonRows th:last-child{padding-right:24px;width:1%}\n.lessonRows td{height:57px;padding:9px 13px}\n.lessonRows td:nth-child(7){width:27%;min-width:164px;max-width:0}\n.lessonRows .student{background:none;border:0;margin:0;padding:2px 0;gap:11px}\n.lessonRows .student b{font-size:14px;font-weight:590}\n.initial{flex-shrink:0;display:inline-grid;place-items:center;vertical-align:middle;font-weight:650;width:31px;height:31px;border-radius:50%;font-size:13px;background:color-mix(in srgb,currentColor 12%,var(--panel));color:var(--accent)}\n.initial.c1{color:light-dark(#09796e,#6dd4bf)}.initial.c2{color:light-dark(#935523,#efb57f)}.initial.c3{color:light-dark(#7741be,#c4a2fe)}.initial.c4{color:light-dark(#ac4666,#ffacc9)}.initial.c5{color:light-dark(#19629b,#95cafa)}\n.profile .initial{width:35px;height:35px}\n.lessonRows .time{display:inline-block;margin-left:9px;color:var(--muted)}\n.lessonRows .type{margin-left:6px;font-size:11px;color:var(--accent);padding:3px 6px;background:var(--trans);border-radius:5px}\n.meter{display:flex;align-items:center;gap:10px;font-size:12px;min-width:98px;max-width:172px;font-weight:600}\n.meter>span{height:6px;display:block;flex:1;max-width:125px;border-radius:4px;overflow:hidden;background:var(--soft)}\n.meter i{height:100%;background:var(--accent);display:block;border-radius:4px}\n.meter.complete i{background:var(--good)}\n.lessonRows .feedback{max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis;padding:3px 0;background:none;border:0;text-align:left;font-weight:400;color:var(--muted)}\n.lessonRows button.icon{padding:6px}\n.lessonRows .row{gap:4px;flex-wrap:nowrap}\n.paging{padding:17px 24px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}\n.paging button{padding:6px 9px;min-width:31px;height:31px;font-size:12px}\n.detailNote{padding:13px 0;line-height:1.85;border-bottom:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}\n.detailNote b{font-size:12px;color:var(--muted)}\n#pop:not([hidden]){z-index:2147483620}\n#toast{z-index:2147483625}\n.workspace .day{min-height:clamp(100px,12vh,155px);padding:10px}\n.workspace .event{font-size:13px;padding:6px 8px}\n.workspace .calendarGrid{min-width:750px}\n.workspace .matrix td{padding-block:14px}\n@media(max-width:1430px){\n #app.workspace{--side:199px;--edge:25px}\n .workspace aside{padding:0 12px}\n .workspace .head{margin-bottom:18px}\n .overviewGrid{grid-template-columns:minmax(0,1.72fr) minmax(315px,1fr);gap:15px}\n .overviewGrid section{padding:17px 20px}\n .lessonRows td,.lessonRows th{padding-inline:9px}\n .lessonRows td:first-child,.lessonRows th:first-child{padding-left:18px}\n .lessonRows td:last-child,.lessonRows th:last-child{padding-right:12px}\n .lessonRows td:nth-child(7){width:19%}\n .lessonRows .type,.lessonRows .time{display:block;width:max-content;margin:2px 0 0}\n .totals>div{min-width:25%;padding-right:20px}\n .totals>div+div{padding-left:27px}\n}\n@media(max-width:1150px){\n #app.workspace{--side:171px;--edge:19px}\n .workspace aside{padding:0 9px}\n .rail button{padding:11px 9px;gap:8px;font-size:13px}\n .overviewGrid section{padding:15px}\n .overviewGrid{grid-template-columns:minmax(0,1fr) 302px;gap:12px}\n .totals b{font-size:25px}\n .totals>div{padding-right:11px}\n .totals>div+div{padding-left:18px}\n .tools{padding:16px}\n .queries{gap:6px}\n .queries input{width:215px}\n .queries select{min-width:0}\n .lessonRows td:nth-child(7){min-width:125px}\n .stamp{display:none}\n .profile{gap:6px;padding:14px 4px}\n}\n@media(max-width:960px){\n #app.workspace{--edge:17px;display:block}\n .workspace aside{position:static;height:auto;padding:10px 16px 0;display:flex;flex-flow:row wrap;align-items:center;gap:8px;overflow:visible;border-bottom:1px solid var(--line)}\n .identity{font-size:17px;padding:0 4px 0 0;gap:6px}\n .symbol,.symbol svg{width:29px;height:29px}\n .symbol svg{padding:3px}\n .rail{display:flex;flex-wrap:nowrap;gap:2px;overflow:auto;scrollbar-width:none}\n .rail button{width:auto;font-size:13px;padding:10px 9px;gap:7px}\n .railTitle,.profile small{display:none}\n .profile{padding:0;border:none;margin:0 0 0 auto;font-size:12px}\n .profile .initial{display:none}\n .native{order:4;flex:1 0 100%;padding-bottom:3px}\n .native button{font-size:12px;flex:none;padding:5px 10px}\n .native svg{display:none}\n .native button small{font-size:10px}\n .roof{height:55px}\n .workspace main{padding:18px 0 30px}\n .workspace .day{min-height:85px}\n .workspace .event{font-size:11px}\n}\n@media(max-width:795px){\n .overviewGrid{grid-template-columns:1fr}\n .workspace aside{padding-inline:10px}\n .rail{width:100%;order:3;justify-content:flex-start}\n .native{order:4}\n .rail button{padding:7px 9px;flex:none}\n .rail button svg,.dateLabel span,.profile .initial{display:none}\n .dateLabel{font-size:12px}\n .roofActions{gap:5px}\n .tools{padding:12px}\n .queries{width:100%;gap:7px}\n .query{flex:auto}\n .queries input{width:100%}\n .overviewGrid .schedule{height:auto}\n .scheduleList{max-height:165px;min-height:90px}\n .dayEmpty{padding:12px}\n .schedule .reviewLine{margin-top:6px}\n .workspace h2{font-size:22px}\n .workspace .head button{font-size:12px;padding:6px 12px;min-height:34px}\n .workspace .head{gap:10px}\n .workspace .grid2{grid-template-columns:1fr}\n .workspace section.ledger{margin-top:14px}\n}\n@media(max-width:570px){\n #app.workspace{--edge:12px}\n .workspace .roof{height:48px}\n .roofActions .online{display:none}\n .rail button{padding:7px 8px}\n .rail button small{margin-left:0}\n .totals b{font-size:22px}\n .totals>div{min-width:23%;font-size:11px;padding-right:9px}\n .totals>div+div{padding-left:12px}\n .spark b{font-size:10px}\n .spark .label{font-size:10px}\n .spark .datum:nth-child(2n) .label{display:none}\n .queries .query{flex:1 0 100%}\n .queries select,.queries button:not(.link){font-size:12px;height:33px;padding:5px 7px}\n .ledger .lessonRows{min-width:870px}\n .paging{padding:12px}\n .paging button{padding:3px 5px;min-width:26px}\n .paging .row{gap:3px}\n .workspace .pane-records .head .row{gap:7px}\n}\n@media print{#app.workspace{display:block;height:auto;overflow:visible}.workspace aside,.roof{display:none}}\n.lessonRows .row button{flex:none;white-space:nowrap}\n.lessonRows td:last-child,.lessonRows th:last-child{min-width:148px}\n.lessonRows td:last-child>.row{min-width:112px}\n.workspace .modes button{min-width:48px}\n@media(min-width:1800px){\n #app.workspace{--width:2120px;--side:clamp(222px,11.5vw,280px);--edge:clamp(44px,3.25vw,90px)}\n .workspace aside{padding-inline:20px}\n .rail button,.workspace .lessonRows,.workspace .lessonRows .feedback{font-size:14px}\n .workspace .rail button,.workspace .student b{font-size:15px}\n .workspace .lessonRows th,.workspace .queries input,.workspace .queries select,.workspace .spark b,.workspace .spark .label{font-size:13px}\n .workspace .lessonRows td{height:60px}\n .workspace .overviewGrid section{height:275px}\n .workspace .overviewGrid{gap:22px}\n .workspace .meter{font-size:13px}\n .workspace .totals b{font-size:31px}\n .workspace .lessonRows td:nth-child(7){width:30%}\n}\n@media(max-width:570px){.roofActions button.online{display:none}}\n.lessonRows .pickCell:first-child{width:1%;padding-block:0;padding-inline:14px 0}\n.lessonRows .pickCell label{display:grid;place-items:center;width:32px;min-height:38px;cursor:pointer;user-select:none}\n.lessonRows .pickCell input{appearance:none;display:grid;place-content:center;box-sizing:border-box;margin:0;padding:0;width:16px;height:16px;border-radius:4px;border:1.4px solid color-mix(in srgb,var(--muted) 70%,var(--line));background:transparent;cursor:pointer}\n.lessonRows .pickCell label:hover input{border-color:var(--accent);box-shadow:0 0 0 3px var(--trans)}\n.lessonRows .pickCell input:is(:checked,:indeterminate){border-color:var(--accent);background:var(--accent)}\n.lessonRows .pickCell input:checked:before{content:\"\";width:8px;height:4px;border-left:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateY(-1px) rotate(-45deg)}\n.lessonRows .pickCell input:indeterminate:before{content:\"\";width:9px;height:2px;border:0;background:var(--ink);transform:none}\n.lessonRows tr.isPicked{background-color:color-mix(in srgb,var(--accent) 9%,var(--panel))}\n.lessonRows tr.isPicked:hover{background-color:color-mix(in srgb,var(--accent) 14%,var(--panel))}\n.ledgerPickBar{gap:10px}\n.ledger .ledgerPickBar .link{font-size:13px;padding:5px 8px;border-radius:7px;white-space:nowrap}\n.ledger .ledgerPickBar [data-do=\"ledger-all\"]{background:var(--trans)}\n.ledger .ledgerPickBar .link:hover{text-decoration:underline;text-underline-offset:3px}\n.tools #hits.picked{color:var(--accent);font-weight:600}\n@media(max-width:1150px){.lessonRows .pickCell:first-child{padding-inline:6px 0}.ledgerPickBar{gap:6px}.ledger .ledgerPickBar .link{padding:4px 5px;font-size:12px}}\n@media(forced-colors:active){.lessonRows .pickCell input{appearance:auto}}";
+const deskCSS="/* The online records page occupies the document. The old #app stays mounted only for its native actions. */\n:host(.inpage){display:block!important;position:relative!important;inset:auto!important;width:100%!important;height:auto!important;z-index:auto!important}\n#app.workspace{--side:225px;--edge:clamp(22px,2.6vw,54px);--width:1640px;display:grid;grid-template-columns:var(--side) minmax(0,1fr);height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;font-family:\"Segoe UI Variable\",\"Segoe UI\",\"Microsoft YaHei UI\",\"PingFang SC\",sans-serif;font-variant-numeric:tabular-nums}\n#app.workspace>*{min-width:0}\n.workspace button{transition:background .15s,border-color .15s,color .15s}\n.workspace h2{font-size:26px;letter-spacing:.01em;font-weight:700;line-height:1.3}\n.workspace h3{font-size:16px;font-weight:660}\n.workspace section,.workspace .sect,.workspace article{border-radius:14px;box-shadow:0 2px 4px #0e244205}\n.workspace button svg,.workspace .row svg{flex-shrink:0}\n.workspace .paper{min-width:0;position:relative}\n.workspace main,.roof{width:calc(100% - 2 * var(--edge));max-width:var(--width);margin:0 auto}\n.workspace main{padding:29px 0 48px}\n.workspace .head{margin:0 0 22px;gap:14px}\n.workspace .head button{min-height:38px;padding:9px 15px}\n.workspace .pageTitle{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}\n.stamp{font-size:12px;color:var(--muted)}\n.workspace aside{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:12px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;border-right:1px solid var(--line);background:var(--panel);padding:0 16px;z-index:2}\n.identity{display:flex;align-items:center;gap:11px;font-weight:750;font-size:21px;letter-spacing:1px;padding:24px 11px 18px}\n.symbol{background:var(--accent);color:var(--ink);display:grid;place-items:center;border-radius:11px;width:37px;height:37px}\n.rail{display:grid;width:auto;gap:5px;order:initial}\n.rail button{justify-content:flex-start;text-align:left;flex:1;width:100%;gap:13px;padding:13px 15px;font-weight:500;font-size:14px;letter-spacing:.01em;color:var(--muted)}\n.rail button.sel{font-weight:660;color:var(--accent)}\n.rail button small,.schedule h3 small{font-weight:600;background:var(--trans);color:var(--accent);border-radius:6px;margin-left:auto;padding:2px 6px;font-size:11px}\n.rail.native button small{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--panel))}\n.railTitle{border-top:1px solid var(--line);color:var(--muted);font-size:11px;letter-spacing:.08em;margin:14px 13px 0;padding:23px 2px 1px}\n.profile{display:flex;gap:10px;margin-top:auto;align-items:center;border-top:1px solid var(--line);padding:20px 8px}\n.profile small{display:block;font-size:11px}\n.profile button{margin-left:auto}\n.roof{height:64px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}\n.dateLabel,.roofActions{font-size:13px;color:var(--muted)}\n.dateLabel span{font-size:12px;font-weight:400;border-left:1px solid var(--line);padding-left:12px}\n.roofActions button.online{font-size:12px;padding:7px 9px;background:transparent;border:0;font-weight:450}\n.online i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-right:3px}\n.online.connected i{background:var(--good)}\n.roofActions .old{color:var(--text);padding:7px 12px;background:var(--panel);font-size:13px}\n.overviewGrid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr);gap:18px}\n.overviewGrid section{margin:0;min-width:0;display:flex;flex-direction:column;height:258px;padding:19px 24px}\n.overviewGrid section.overview{background:linear-gradient(118deg,var(--panel) 16%,color-mix(in srgb,var(--accent) 4%,var(--panel)))}\n.overview .modes{background:var(--soft);padding:3px}\n.overview .modes button{font-size:12px;padding:4px 13px;border-radius:6px}\n.totals{padding:11px 0 0;display:flex;align-items:center}\n.totals>div{white-space:nowrap;min-width:26%;display:block;font-size:12px;color:var(--muted);padding-right:clamp(16px,3vw,50px)}\n.totals>div+div{padding-left:clamp(16px,3vw,50px);position:relative}\n.totals>div+div:before{content:\"\";position:absolute;top:8px;bottom:8px;left:0;width:1px;background:var(--line)}\n.totals span{display:block;font-size:12px}\n.totals b{font-size:29px;line-height:1.35;font-weight:650;color:var(--text);letter-spacing:-.03em;margin-right:5px}\n.spark{display:flex;flex:1;align-items:stretch;margin:12px 0 22px;border-bottom:1px solid var(--line);position:relative}\n.spark:before,.spark:after{content:\"\";position:absolute;left:0;right:0;border-top:1px dashed var(--line);opacity:.75;top:35%;pointer-events:none}\n.spark:after{top:68%}\n.spark .datum{display:flex;position:relative;align-items:flex-end;flex:1;padding:0;border:0;background:none;color:var(--muted);border-radius:5px;overflow:visible;z-index:1}\n.spark .datum:hover{background:none}\n.spark .col{display:block;width:52%;max-width:46px;position:relative;border-radius:5px 5px 1px 1px;background:color-mix(in srgb,var(--accent) 40%,var(--panel));transition:background-color .16s}\n.datum.hot .col,.datum:hover .col{background:var(--accent)}\n.spark b,.spark .label{position:absolute;white-space:nowrap;left:50%;transform:translateX(-50%);font-size:11px;font-weight:500}\n.spark b{bottom:calc(100% + 3px);color:var(--text)}\n.spark .label{display:block;top:calc(100% + 7px)}\n.spark .hot b,.spark .hot .label,.spark .datum:hover b{color:var(--accent);font-weight:700}\n.schedule h3 small{vertical-align:2px;margin-left:5px}\n.scheduleList{flex:1;overflow:auto;min-height:0;margin-top:7px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}\n.schedule .appointment{display:flex;justify-content:flex-start;width:100%;text-align:left;background:none;border:none;padding:11px 5px;gap:15px;min-height:63px}\n.schedule .appointment+.appointment{border-top:1px solid var(--line);border-radius:0}\n.appointment span{display:block;font-weight:600;font-size:14px}\n.appointment span.times{font-size:14px;letter-spacing:.02em;font-weight:600}\n.appointment small{display:block;font-size:12px;margin-top:3px;font-weight:400}\n.appointment .eventName{border-left:3px solid var(--accent);padding-left:13px;overflow:hidden;text-overflow:ellipsis}\n.appointment:nth-child(2n) .eventName{border-color:var(--good)}\n.appointment .tag{margin-left:auto;color:var(--accent);background:var(--trans);padding:4px 9px;border-radius:6px;font-weight:500;font-size:12px}\n.appointment .tag.sent{color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--panel))}\n.appointment .tag.held{color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--panel))}\n.dayEmpty{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;color:var(--muted);font-size:13px}\n.schedule .reviewLine{justify-content:flex-start;gap:9px;padding:10px 12px;border:0;color:var(--warn);background:color-mix(in srgb,var(--warn) 9%,var(--panel));font-weight:500;font-size:12px}\n.schedule .reviewLine span+svg{margin-left:auto}\n.schedule .reviewLine.plain{color:var(--accent);background:var(--trans)}\n.workspace section.ledger{padding:0;overflow:hidden;margin-top:20px;scroll-margin-top:20px}\n.tools{padding:18px 24px;gap:12px}\n.tools #hits{font-size:12px;color:var(--muted)}\n.queries>*{font-weight:450}\n.queries input,.queries select,.queries button:not(.link){font-weight:450;font-size:13px;height:35px;border-radius:8px;padding:6px 11px}\n.query{position:relative}\n.queries input{width:235px;padding-left:33px;background:var(--bg)}\n.query svg{position:absolute;top:9px;left:11px;color:var(--muted)}\n.queries select{min-width:108px}\n.queries button.link{font-size:12px}\n.ledger .grid-scroll{margin:0}\n.ledger .empty{border:0}\n.ledger .lessonRows{text-align:left;width:100%;font-size:13px}\n.lessonRows th{font-weight:500;background:color-mix(in srgb,var(--soft) 68%,var(--panel));font-size:12px;border-radius:0;border-block:1px solid var(--line);padding:11px 13px}\n.lessonRows td{height:57px;padding:9px 13px}\n.lessonRows .student{background:none;border:0;margin:0;padding:2px 0;gap:11px}\n.lessonRows .student b{font-size:14px;font-weight:590}\n.initial{flex-shrink:0;display:inline-grid;place-items:center;vertical-align:middle;font-weight:650;width:31px;height:31px;border-radius:50%;font-size:13px;background:color-mix(in srgb,currentColor 12%,var(--panel));color:var(--accent)}\n.initial.c1{color:light-dark(#09796e,#6dd4bf)}.initial.c2{color:light-dark(#935523,#efb57f)}.initial.c3{color:light-dark(#7741be,#c4a2fe)}.initial.c4{color:light-dark(#ac4666,#ffacc9)}.initial.c5{color:light-dark(#19629b,#95cafa)}\n.profile .initial{width:35px;height:35px}\n.lessonRows .time{display:inline-block;margin-left:9px;color:var(--muted)}\n.lessonRows .type{margin-left:6px;font-size:11px;color:var(--accent);padding:3px 6px;background:var(--trans);border-radius:5px}\n.meter{display:flex;align-items:center;gap:10px;font-size:12px;min-width:98px;max-width:172px;font-weight:600}\n.meter>span{height:6px;display:block;flex:1;max-width:125px;border-radius:4px;overflow:hidden;background:var(--soft)}\n.meter i{height:100%;background:var(--accent);display:block;border-radius:4px}\n.meter.complete i{background:var(--good)}\n.lessonRows .feedback{max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis;padding:3px 0;background:none;border:0;text-align:left;font-weight:400;color:var(--muted)}\n.lessonRows button.icon{padding:6px}\n.lessonRows .row{gap:4px;flex-wrap:nowrap}\n.paging{padding:17px 24px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}\n.paging button{padding:6px 9px;min-width:31px;height:31px;font-size:12px}\n.detailNote{padding:13px 0;line-height:1.85;border-bottom:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}\n.detailNote b{font-size:12px;color:var(--muted)}\n#pop:not([hidden]){z-index:2147483620}\n#toast{z-index:2147483625}\n.workspace .day{min-height:clamp(100px,12vh,155px);padding:10px}\n.workspace .event{font-size:13px;padding:6px 8px}\n.workspace .calendarGrid{min-width:750px}\n.workspace .matrix td{padding-block:14px}\n@media(max-width:1430px){\n #app.workspace{--side:199px;--edge:25px}\n .workspace aside{padding:0 12px}\n .workspace .head{margin-bottom:18px}\n .overviewGrid{grid-template-columns:minmax(0,1.72fr) minmax(315px,1fr);gap:15px}\n .overviewGrid section{padding:17px 20px}\n .lessonRows td,.lessonRows th{padding-inline:9px}\n .lessonRows .type,.lessonRows .time{display:block;width:max-content;margin:2px 0 0}\n .totals>div{min-width:25%;padding-right:20px}\n .totals>div+div{padding-left:27px}\n}\n@media(max-width:1150px){\n #app.workspace{--side:171px;--edge:19px}\n .workspace aside{padding:0 9px}\n .rail button{padding:11px 9px;gap:8px;font-size:13px}\n .overviewGrid section{padding:15px}\n .overviewGrid{grid-template-columns:minmax(0,1fr) 302px;gap:12px}\n .totals b{font-size:25px}\n .totals>div{padding-right:11px}\n .totals>div+div{padding-left:18px}\n .tools{padding:16px}\n .queries{gap:6px}\n .queries input{width:215px}\n .queries select{min-width:0}\n .stamp{display:none}\n .profile{gap:6px;padding:14px 4px}\n}\n@media(max-width:960px){\n #app.workspace{--edge:17px;display:block}\n .workspace aside{position:static;height:auto;padding:10px 16px 0;display:flex;flex-flow:row wrap;align-items:center;gap:8px;overflow:visible;border-bottom:1px solid var(--line)}\n .identity{font-size:17px;padding:0 4px 0 0;gap:6px}\n .symbol,.symbol svg{width:29px;height:29px}\n .symbol svg{padding:3px}\n .rail{display:flex;flex-wrap:nowrap;gap:2px;overflow:auto;scrollbar-width:none}\n .rail button{width:auto;font-size:13px;padding:10px 9px;gap:7px}\n .railTitle,.profile small{display:none}\n .profile{padding:0;border:none;margin:0 0 0 auto;font-size:12px}\n .profile .initial{display:none}\n .native{order:4;flex:1 0 100%;padding-bottom:3px}\n .native button{font-size:12px;flex:none;padding:5px 10px}\n .native svg{display:none}\n .native button small{font-size:10px}\n .roof{height:55px}\n .workspace main{padding:18px 0 30px}\n .workspace .day{min-height:85px}\n .workspace .event{font-size:11px}\n}\n@media(max-width:795px){\n .overviewGrid{grid-template-columns:1fr}\n .workspace aside{padding-inline:10px}\n .rail{width:100%;order:3;justify-content:flex-start}\n .native{order:4}\n .rail button{padding:7px 9px;flex:none}\n .rail button svg,.dateLabel span,.profile .initial{display:none}\n .dateLabel{font-size:12px}\n .roofActions{gap:5px}\n .tools{padding:12px}\n .queries{width:100%;gap:7px}\n .query{flex:auto}\n .queries input{width:100%}\n .overviewGrid .schedule{height:auto}\n .scheduleList{max-height:165px;min-height:90px}\n .dayEmpty{padding:12px}\n .schedule .reviewLine{margin-top:6px}\n .workspace h2{font-size:22px}\n .workspace .head button{font-size:12px;padding:6px 12px;min-height:34px}\n .workspace .head{gap:10px}\n .workspace .grid2{grid-template-columns:1fr}\n .workspace section.ledger{margin-top:14px}\n}\n@media(max-width:570px){\n #app.workspace{--edge:12px}\n .workspace .roof{height:48px}\n .roofActions .online{display:none}\n .rail button{padding:7px 8px}\n .rail button small{margin-left:0}\n .totals b{font-size:22px}\n .totals>div{min-width:23%;font-size:11px;padding-right:9px}\n .totals>div+div{padding-left:12px}\n .spark b{font-size:10px}\n .spark .label{font-size:10px}\n .spark .datum:nth-child(2n) .label{display:none}\n .queries .query{flex:1 0 100%}\n .queries select,.queries button:not(.link){font-size:12px;height:33px;padding:5px 7px}\n .ledger .lessonRows{min-width:870px}\n .paging{padding:12px}\n .paging button{padding:3px 5px;min-width:26px}\n .paging .row{gap:3px}\n .workspace .pane-records .head .row{gap:7px}\n}\n@media print{#app.workspace{display:block;height:auto;overflow:visible}.workspace aside,.roof{display:none}}\n.lessonRows .row button{flex:none;white-space:nowrap}\n.workspace .modes button{min-width:48px}\n@media(min-width:1800px){\n #app.workspace{--width:2120px;--side:clamp(222px,11.5vw,280px);--edge:clamp(44px,3.25vw,90px)}\n .workspace aside{padding-inline:20px}\n .rail button,.workspace .lessonRows,.workspace .lessonRows .feedback{font-size:14px}\n .workspace .rail button,.workspace .student b{font-size:15px}\n .workspace .lessonRows th,.workspace .queries input,.workspace .queries select,.workspace .spark b,.workspace .spark .label{font-size:13px}\n .workspace .lessonRows td{height:60px}\n .workspace .overviewGrid section{height:275px}\n .workspace .overviewGrid{gap:22px}\n .workspace .meter{font-size:13px}\n .workspace .totals b{font-size:31px}\n}\n@media(max-width:570px){.roofActions button.online{display:none}}\n.lessonRows .pickCell label{display:grid;place-items:center;width:32px;min-height:38px;cursor:pointer;user-select:none}\n.lessonRows .pickCell input{appearance:none;display:grid;place-content:center;box-sizing:border-box;margin:0;padding:0;width:16px;height:16px;border-radius:4px;border:1.4px solid color-mix(in srgb,var(--muted) 70%,var(--line));background:transparent;cursor:pointer}\n.lessonRows .pickCell label:hover input{border-color:var(--accent);box-shadow:0 0 0 3px var(--trans)}\n.lessonRows .pickCell input:is(:checked,:indeterminate){border-color:var(--accent);background:var(--accent)}\n.lessonRows .pickCell input:checked:before{content:\"\";width:8px;height:4px;border-left:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateY(-1px) rotate(-45deg)}\n.lessonRows .pickCell input:indeterminate:before{content:\"\";width:9px;height:2px;border:0;background:var(--ink);transform:none}\n.lessonRows tr.isPicked{background-color:color-mix(in srgb,var(--accent) 9%,var(--panel))}\n.lessonRows tr.isPicked:hover{background-color:color-mix(in srgb,var(--accent) 14%,var(--panel))}\n.ledgerPickBar{gap:10px}\n.ledger .ledgerPickBar .link{font-size:13px;padding:5px 8px;border-radius:7px;white-space:nowrap}\n.ledger .ledgerPickBar [data-do=\"ledger-all\"]{background:var(--trans)}\n.ledger .ledgerPickBar .link:hover{text-decoration:underline;text-underline-offset:3px}\n.tools #hits.picked{color:var(--accent);font-weight:600}\n@media(max-width:1150px){.lessonRows .pickCell:first-child{padding-inline:6px 0}.ledgerPickBar{gap:6px}.ledger .ledgerPickBar .link{padding:4px 5px;font-size:12px}}\n@media(forced-colors:active){.lessonRows .pickCell input{appearance:auto}}\n\n/* The class tag is separate from the button that opens the lesson. */\nbutton.classTag{\n  --tone:var(--accent);margin-left:9px;padding:3px 8px;font-size:12px;font-weight:550;\n  border:1px solid transparent;border-radius:6px;color:var(--tone);vertical-align:middle;\n  background:color-mix(in srgb,var(--tone) 9%,var(--panel));\n}\nbutton.classTag:hover:not(:disabled){border-color:var(--tone);color:var(--tone);background:var(--panel)}\nbutton.classTone1{--tone:var(--good)}\nbutton.classTone2{--tone:color-mix(in srgb,#9354ed 72%,var(--text))}\nbutton.classTone3{--tone:color-mix(in srgb,#0581a0 70%,var(--text))}\nbutton.classTone4{--tone:var(--warn)}\nbutton.classTone5{--tone:var(--muted);border:1px dashed var(--line);background:var(--panel)}\nbutton.classToneCustom{--tone:color-mix(in srgb,#bd4776 69%,var(--text))}\n#classFilter{max-width:155px}\n.classTabs{margin-bottom:15px;gap:7px}\n.classTabs button{padding:7px 11px;color:var(--muted);font-weight:500}\n.classTabs button.sel{border-color:var(--accent);color:var(--accent);font-weight:650}\n.classTabs b{font-size:12px;background:var(--soft);border-radius:5px;padding:1px 5px}\n.classTabs .sel b{background:var(--accent);color:var(--ink)}\n.classRoster{margin-top:14px;max-height:46vh;overflow:auto}\nlabel.classRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-direction:row;color:var(--text);font-size:14px;padding:9px 2px;border-bottom:1px solid var(--line);margin:0}\n.classRow span{overflow-wrap:anywhere}\n.classRow small{margin-left:8px}\n.classRow select{width:min(46%,210px);flex-shrink:0;padding:7px 10px;font-size:13px}\n.addClass{margin-top:14px}\n.addClass input{flex:1}\n@media(max-width:1360px){\n  .lessonRows .classTag,.matrix .classTag,.details .classTag{display:block;margin:3px 0 0}\n}\n\n.hiddenRoster{margin-top:12px;color:var(--muted)}.hiddenRoster summary{cursor:pointer}.hiddenRoster label.inline,#pop label.inline:has([data-hide-name]){display:flex;margin:10px 0;gap:6px}\n\n.bookPreview{border:1px solid var(--line);border-radius:10px;padding:12px 15px;background:var(--soft);line-height:1.8;font-variant-numeric:tabular-nums}\n.bookPreview.warn{border-color:currentColor}\n.box>.bookPreview,.reviewField,.phoneSetup,.detailNote{margin:15px 0}\n.phoneSetup{display:flex;align-items:center;gap:20px;flex-wrap:wrap}\n.phoneSetup img{width:194px;max-width:100%;border:1px solid var(--line);border-radius:12px}\n.phoneSetup div{flex:1 1 230px}\n.phoneSetup p,.reviewField p,.detailNote p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 11px;line-height:1.65;color:var(--muted)}\n.protonLink{color:var(--accent);text-decoration:none}\n.phoneStatus{display:inline-block;margin-left:5px;color:var(--accent)}\n.copyNotice{width:100%;min-height:96px}\n.dayTools{gap:5px}.dayTools .draftDay{opacity:0}.day:hover .draftDay,.day:focus-within .draftDay{opacity:1}\n.event.teacherBooking small{float:right;color:inherit;font-size:10px;margin:2px 0 0 4px;border:1px solid currentColor;padding:0 3px;border-radius:4px}\n.bookStudent{margin-left:8px;font-size:12px}\n#booking textarea{min-height:64px}\n\n/* Each source has a dedicated page. Status colors stay consistent across sources. */\n.agendaTitle{gap:15px}.agendaTitle .agendaSwitch{border:1px solid var(--line)}\n.agendaHead .agendaTitle .agendaSwitch button{padding:3px 9px;min-height:0}\n.agendaCaption{display:flex;gap:10px;margin-top:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px}\n.agendaCaption i{height:12px;width:1px;background:var(--line)}\n.agendaCaption .phoneStatus{margin:0;color:inherit}\n.syncWarning{margin:-6px 0 14px}\n.agendaPanel{background:var(--panel);border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 3px 10px #13294b04}\n.agendaToolbar.filters{margin:0;padding:15px 20px}\n.agendaToolbar h3{font-size:17px;min-width:112px;text-align:center}\n.monthNav{gap:5px}\n.monthNav button{font-size:12px;padding:7px 13px}\n.monthNav button.icon{padding:6px}\n.agendaTotal{font-size:13px;color:var(--muted);margin-left:11px;padding-left:16px;border-left:1px solid var(--line)}\n.agendaTools{gap:18px}.agendaTools .link{font-weight:500}.agendaToolbar .modes button{padding:7px 14px;font-size:13px;border-radius:7px}\n.agendaPanel .grid-scroll{margin:0}\n.agendaPanel .calendarGrid{border-radius:0;border-width:1px 0 0;min-width:675px}\n.agendaPanel .dow{font-size:13px;font-weight:550;padding:10px;background:var(--soft)}\n.agendaPanel .day{padding:7px 9px 11px;min-height:clamp(90px,calc((100dvh - 370px)/5),150px)}\n.agendaPanel .day.weekend:not(.off){background:color-mix(in srgb,var(--soft) 46%,var(--panel))}\n.agendaPanel .weekend .dayNumber,.agendaPanel .dow.weekend{color:var(--accent)}\n.agendaPanel .day.off .dayNumber{color:var(--muted);opacity:.65}\n.dayNumber,.dayTools .bookDay{width:27px;height:27px;display:inline-grid;place-items:center;border-radius:50%;font-size:13px;font-weight:550}\n.agendaPanel .day.today{box-shadow:inset 0 0 0 1.5px var(--accent)}\n.agendaPanel .today .dayNumber{background:var(--accent);color:var(--ink)}\n.dayTools .bookDay{color:var(--muted)}.dayTools .bookDay:hover{color:var(--accent)}\n.agendaPanel .day:hover .bookDay{background:var(--trans);color:var(--accent)}\n.agendaPanel .event{border-radius:6px;box-shadow:inset 3px 0 currentColor;padding-left:10px;font-weight:550}\n.agendaPanel .event.skipped{box-shadow:none}\n.agendaPanel .event:hover{outline:1px solid currentColor}\n.agendaPanel .event small{display:block;float:none;overflow:hidden;text-overflow:ellipsis;border:0;margin:3px 0 0;padding:0;font-size:11px;opacity:.9}\n.agendaFoot{padding:15px 21px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}\n.keyDots{gap:17px}.keyDots span:before{display:inline-block;content:'';width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}.keyDots span:first-child:before{background:var(--accent)}\n.agendaItem{width:100%;display:grid;grid-template-columns:110px 135px minmax(130px,1fr) minmax(140px,1.4fr) 88px 17px;gap:12px;text-align:left;border-radius:0;border:0;border-top:1px solid var(--line);padding:17px 24px;color:var(--muted);font-weight:450}\n.agendaItem>*{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.agendaItem b,.agendaItem time{color:var(--text);font-size:14px}\n.agendaItem .agendaState{color:var(--accent);justify-self:end}\n.agendaItem.skipped :is(time,b){text-decoration:line-through;color:var(--muted)}\n.agendaItem.skipped .agendaState{color:var(--muted)}.agendaItem.held .agendaState{color:var(--warn)}.agendaItem.sent .agendaState{color:var(--good)}\n@media(max-width:1200px){.agendaPanel .day{padding:6px}.agendaPanel .event{font-size:12px}.agendaToolbar.filters{padding:12px}.agendaTools{gap:10px}}\n@media(max-width:810px){.agendaItem{grid-template-columns:1fr 1.2fr 1fr;padding:13px;gap:7px}.agendaItem svg{display:none}.agendaItem b{grid-row:1;grid-column:1}.agendaItem .agendaState{grid-row:1;grid-column:3}.agendaItem time{grid-row:2;grid-column:2/4}.agendaItem span:first-child{grid-row:2}.agendaTotal{font-size:12px;margin-left:4px;padding-left:10px}.agendaToolbar h3{min-width:96px}.agendaFoot{padding:12px}}\n\n\n\n.box.bookingBox{width:min(750px,96vw);padding:19px 28px 20px;max-height:95dvh;border-radius:12px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}\n.bookingBox h4{font-size:14px;font-weight:660;margin:0 0 10px}\n.bookingBox>.hint{margin-top:0}\n#booking{font-size:13px}\n#booking .bookingWho{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:end;margin:13px 0 4px}\n.bookingWho select,.pickerMount,.pickerMount input,#student-current,.pickerWait{height:39px;width:100%;min-width:0;font-size:14px}\n.studentSlot{min-width:0}\n#student-source{padding:0;font-size:12px;font-weight:500}\n.pickerMount{position:relative;margin-top:5px}\n#student-current,.pickerWait{display:block;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap;font-weight:450}\n.pickerWait{padding:10px 12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:13px}\n.nativeStudents{display:block;visibility:hidden;position:absolute;left:-5px;top:0;z-index:5;width:calc(100% + 10px);height:365px;border:0;background:transparent;clip-path:inset(0 0 calc(100% - 40px));color-scheme:light}\n.nativeStudents.ready{visibility:visible}.nativeStudents.expanded{clip-path:none}\n.planBlock,#single-time{margin-top:19px}\n.planBlock button,.planBlock select,.planBlock input:not([type=radio]){border-radius:5px;font-size:13px;padding:7px 11px}\n.planBlock input[type=radio]{accent-color:var(--accent);height:15px;width:15px;margin:0}\n.planBlock .durationChoices{display:inline-flex;flex-wrap:wrap}\n.durationChoices button{border-radius:0;margin-left:-1px;color:var(--muted);font-size:13px;font-weight:450;padding:7px 14px}\n.durationChoices button:first-child{border-radius:5px 0 0 5px;margin-left:0}\n.durationChoices button:last-child{border-radius:0 5px 5px 0}\n.durationChoices button[aria-pressed=true]{position:relative;background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:650}\n#custom-duration input{width:82px}\n.planTypes{gap:20px;margin:0 0 10px}.planTypes label{cursor:pointer}\n#plan-dates{gap:14px}#plan-dates label{gap:8px;white-space:nowrap}#plan-dates select{width:auto;margin:0}#custom-duration{white-space:nowrap}\n#weekly-plan h4{margin:0}\n#weekly-plan .hint{margin:0 0 8px}\n#plan-zone{border-color:transparent;padding:5px 4px;color:var(--muted);background-color:var(--panel)}\n.weeklyRow{border-bottom:1px solid var(--line)}\n.dayLine{gap:9px;flex-wrap:nowrap;min-height:52px}\n:is(.dayLine,.zonePref) .daySwitch{position:relative;border:0;border-radius:16px;background:color-mix(in srgb,var(--muted) 46%,var(--panel));padding:0;height:16px;width:30px;flex:none;margin-right:14px}\n.daySwitch:after{content:\"\";position:absolute;left:2px;top:2px;height:12px;width:12px;border-radius:50%;background:white;box-shadow:0 1px 2px #0002;transition:transform .14s}\n:is(.dayLine,.zonePref) .daySwitch[aria-checked=true]{background:#07864b}\n:is(.dayLine,.zonePref) .daySwitch[aria-checked=true]:after{transform:translateX(14px)}\n.dayLine .dayLabel{display:grid;gap:2px;justify-content:start;text-align:left;line-height:1.45;padding:6px 0;flex:1;border:none;white-space:normal;background:none}\n.dayLine .dayLabel:disabled{opacity:1;cursor:default}\n.dayLabel b{font-size:13px;font-weight:600}.dayLabel span{color:var(--muted);font-size:12px;font-weight:450}\n.dayLine .icon{padding:7px}.dayLine .icon:disabled{opacity:.3}\n.planEditor{padding:6px 0 14px 52px;display:grid;gap:10px}.planEditor select{min-width:100px}.planEditor .link{padding:5px 0}\n.endTime{color:var(--muted);padding:7px 14px;border-radius:5px;background:var(--soft)}\n.bookingNote{margin-top:16px;color:var(--muted)}\n.bookingNote summary{cursor:pointer;color:var(--accent)}\n#book-note{width:100%;margin-top:8px}\n.bookingBox .bookingBottom{bottom:-20px;padding:13px 0 0;margin-top:15px;z-index:2}\n#book-preview{flex:1 1 250px;font-size:12px;line-height:1.65}\n#single-time>.zone-field{flex:1 1 275px}\n@media(max-width:650px){.box.bookingBox{padding:16px}.bookingBox .bookingBottom{bottom:-16px}#booking .bookingWho{grid-template-columns:1fr}.planEditor{padding-left:0}.durationChoices button{font-size:12px;padding:7px}:is(.dayLine,.zonePref) .daySwitch{margin-right:4px}.dayLine{gap:5px}}\n\n\n\n/* Match the teaching portal's student selector in the adjacent column. */\n.courseSlot{min-width:0}\n.coursePicker{position:relative;margin-top:5px;margin-bottom:1px;}\n.coursePicker #course-search,.pickerMount #book-name,.pickerMount #student-current{height:37px;width:100%;padding:0 12px;border-radius:4px;border:1px solid var(--line);font:400 14px/1.5 \"Segoe UI\",\"Microsoft YaHei\",sans-serif}\n.coursePicker #course-search{padding-right:32px;border-color:var(--picker-line);color:var(--picker-text);cursor:pointer;outline:none}\n.coursePicker #course-search:focus,.pickerMount #book-name:focus{border-color:var(--picker-active,var(--accent));outline:none}\n.coursePicker #course-search[aria-expanded=true]{cursor:text}\n.coursePicker #course-search::placeholder{color:var(--muted);opacity:.7}\n.courseChevron{position:absolute;right:14px;top:13px;width:8px;height:8px;transform:rotate(45deg);border:solid var(--muted);border-width:0 1px 1px 0;opacity:.72;pointer-events:none}\n[aria-expanded=true]+.courseChevron{transform:rotate(225deg);top:17px}\n.coursePopup{position:absolute;z-index:8;top:calc(100% + 12px);left:0;right:0;border:1px solid var(--line);border-radius:4px;background:var(--panel);box-shadow:var(--picker-shadow)}\n.coursePopup:before{content:\"\";position:absolute;top:-6px;left:calc(50% - 5px);width:10px;height:10px;transform:rotate(45deg);border:solid var(--line);border-width:1px 0 0 1px;background:var(--panel)}\n#course-list{position:relative;max-height:min(260px,42vh);padding:6px 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--picker-scroll)}\n#course-list [role=option],.courseEmpty{height:34px;line-height:34px;padding:0 20px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;cursor:pointer;font-size:14px;font-weight:400;color:var(--picker-text)}\n#course-list .over{background:var(--soft)}\n#course-list [aria-selected=true]{color:var(--picker-active);font-weight:600}\n.courseEmpty{text-align:center;color:var(--muted);cursor:default}\n\n/* Native selectable controls keep the browser's focus, type-ahead and trusted change events. */\n:host{\n --picker-line:color-mix(in srgb,var(--muted) 19%,var(--panel));\n --picker-active:var(--accent);\n --picker-text:color-mix(in srgb,var(--text) 70%,var(--muted));\n --picker-shadow:0 2px 12px #13284b1f;\n --picker-scroll:color-mix(in srgb,var(--muted) 32%,transparent) transparent\n}\n:host(.dark){--picker-shadow:0 3px 16px #0006}\n:where(#pop,#app) select:not([hidden]),#booking #plan-zone,#booking .planBlock select,.workspace .queries select,#pop .zone-field select,.pickerMount #book-name,.pickerMount #student-current{\n border-radius:4px;border:1px solid var(--picker-line);background-color:var(--panel);color:var(--picker-text);font-weight:400;\n transition:border-color .15s\n}\n#app select:not(:disabled):hover,#pop select:not(:disabled):hover,.coursePicker #course-search:hover:not(:focus){border-color:color-mix(in srgb,var(--muted) 37%,var(--panel))}\n#app select:focus,#pop select:focus,#pop #plan-zone:focus,#app select:focus:hover,#pop select:focus:hover{outline:none;border-color:var(--picker-active)}\n#pop .formgrid select,#pop .zone-field select{min-height:37px;font-size:14px}\n#pop #plan-zone{padding:6px 10px}\n#pop #plan-count select{min-width:85px}\n#pop .planEditor select{min-width:110px}\n@supports (appearance:base-select) and selector(::picker(select)){\n :is(#app,#pop) select:not([hidden]):not([multiple]),select::picker(select){appearance:base-select}\n :is(#app,#pop) select:not([hidden]):not([multiple]){display:inline-flex;align-items:center;gap:12px;justify-content:space-between;vertical-align:middle;white-space:nowrap}\n #pop .formgrid label:not(.inline)>select:not([hidden]){display:flex}\n select::picker-icon{content:\"\";width:7px;height:7px;flex:none;border:solid var(--muted);border-width:0 1px 1px 0;margin:0 3px 4px 1px;transform:rotate(45deg);opacity:.72;transition:transform .15s}\n select:open::picker-icon{transform:rotate(225deg);margin-bottom:-3px}\n select::picker(select){\n   border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--picker-text);\n   box-shadow:var(--picker-shadow);padding:6px 0;margin-block:10px;min-width:anchor-size(width);\n   max-width:calc(100vw - 28px);max-height:min(260px,42vh);overflow-y:auto;overscroll-behavior:contain;\n   scrollbar-width:thin;scrollbar-color:var(--picker-scroll);\n   font:400 14px/1.5 \"Segoe UI\",\"Microsoft YaHei\",sans-serif\n }\n select option{display:flex;align-items:center;min-height:34px;line-height:1.45;background:var(--panel);color:var(--picker-text);font-size:14px;font-weight:400;padding:5px 20px;cursor:pointer;white-space:normal;overflow-wrap:anywhere}\n select option::checkmark{display:none}\n select option:checked{font-weight:600;color:var(--picker-active)}\n select option:is(:focus-visible,:hover,:active){background:var(--soft);outline:none}\n select option:disabled{color:var(--muted);opacity:.5;cursor:default}\n}\n\n\n/* Align neighboring manual entry fields and the existing student selection. */\n.pickerMount #book-name,.pickerMount #student-current{margin-top:1px}\n.pickerMount #student-current{padding-right:32px}\n.pickerMount:has(#student-current:not([hidden])):after{content:\"\";position:absolute;top:14px;right:15px;width:7px;height:7px;border:solid var(--muted);border-width:0 1px 1px 0;opacity:.72;transform:rotate(45deg);pointer-events:none}\n#booking input:is([type=date],[type=number],[type=datetime-local]),#app .queries input,#app .student-tools input,#pop .classRow input[type=text],#pop #edit-fields input:not([type=checkbox]){\n border-radius:4px;border-color:var(--picker-line);color:var(--picker-text)\n}\n#booking input:is([type=date],[type=number],[type=datetime-local]):focus,#app .queries input:focus,#app .student-tools input:focus,#pop #edit-fields input:not([type=checkbox]):focus{\n outline:none;border-color:var(--picker-active)\n}\n\n/* Keep selected states and layout independent of the animation clock. */\n@media (prefers-reduced-motion:no-preference){\n .bookingBox{--slide:cubic-bezier(.2,.75,.25,1)}\n .planBlock .durationChoices{\n   display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,405px);position:relative;isolation:isolate;\n   border:1px solid var(--line);border-radius:6px;box-shadow:inset 0 0 0 0 var(--accent)\n }\n .durationChoices:before{\n   content:\"\";position:absolute;inset:-1px auto -1px -1px;width:calc(20% + 2px);z-index:-1;\n   background:var(--accent);border-radius:5px;transform:translateX(0);\n   transition:transform .22s var(--slide)\n }\n .durationChoices:has(button:nth-child(2)[aria-pressed=true]):before{transform:translateX(calc(100% - 2px))}\n .durationChoices:has(button:nth-child(3)[aria-pressed=true]):before{transform:translateX(calc(200% - 4px))}\n .durationChoices:has(button:nth-child(4)[aria-pressed=true]):before{transform:translateX(calc(300% - 6px))}\n .durationChoices:has(button:nth-child(5)[aria-pressed=true]):before{transform:translateX(calc(400% - 8px))}\n .planBlock .durationChoices button{padding:8px 1px;margin:0;border:0;font-weight:550;background:transparent;transition:color .14s,transform .14s}\n .planBlock .durationChoices button[aria-pressed=true]{background:transparent;color:var(--ink)}\n .planBlock .durationChoices button:hover[aria-pressed=false]{color:var(--accent)}\n .durationChoices button:active,.dayLine button.icon:active,.planEditor button:active,.bookingBottom button:active{transform:scale(.96)}\n .planTypes label,.dayLine .icon,.planEditor button,.bookingBottom button{transition:color .15s,opacity .16s,background-color .16s,transform .15s var(--slide)}\n .planTypes label:has(:checked){color:var(--accent)}\n .planTypes input:checked,.planEditor input:checked{animation:lessonPick .24s var(--slide)}\n @keyframes lessonPick{0%{transform:scale(.82)}48%{transform:scale(1.16)}100%{transform:scale(1)}}\n :is(.dayLine,.zonePref) .daySwitch{transition:background-color .19s,box-shadow .16s}\n :is(.dayLine,.zonePref) .daySwitch:hover{box-shadow:0 0 0 4px color-mix(in srgb,var(--muted) 10%,transparent)}\n :is(.dayLine,.zonePref) .daySwitch:after{transition:transform .21s cubic-bezier(.3,1.35,.45,1)}\n .dayLine .dayLabel span{display:block}\n .dayLine .icon[aria-expanded=true]{color:var(--accent);background:var(--trans)}\n .dayLine .dayLabel b,#book-preview{transition:color .18s}\n .dayLine:has(.daySwitch[aria-checked=true]) .dayLabel b{color:var(--accent)}\n .planScenes{display:flow-root}\n .courseChevron{transition:transform .18s var(--slide),top .18s}\n #course-list [role=option],select option{transition:background-color .12s,color .12s}\n .coursePopup,#custom-duration{\n   transition:opacity .15s ease,transform .18s var(--slide),display .18s allow-discrete;\n   transform-origin:top center\n }\n .coursePopup[hidden],#custom-duration[hidden]{opacity:0;transform:translateY(-5px) scale(.985);pointer-events:none}\n @starting-style{.coursePopup:not([hidden]),#custom-duration:not([hidden]){opacity:0;transform:translateY(-5px) scale(.985)}}\n select::picker(select){\n   opacity:0;transform:translateY(-4px) scale(.99);\n   transition:opacity .14s,transform .16s ease-out,display .16s allow-discrete,overlay .16s allow-discrete\n }\n select:open::picker(select){opacity:1;transform:none}\n select:not(:open)::picker(select){pointer-events:none}\n @starting-style{select:open::picker(select){opacity:0;transform:translateY(-4px) scale(.99)}}\n .bookingNote summary{list-style:none}\n .bookingNote summary:before{content:\"\";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .18s var(--slide)}\n .bookingNote[open] summary:before{transform:rotate(45deg)}\n .bookingNote::details-content{\n   interpolate-size:allow-keywords;overflow:clip;height:0;opacity:0;\n   transition:height .2s var(--slide),opacity .16s,content-visibility .2s allow-discrete\n }\n .bookingNote[open]::details-content{height:auto;opacity:1}\n @media(max-width:420px){.planBlock .durationChoices button{font-size:11px}}\n}\n@media (prefers-reduced-motion:reduce){\n .bookingBox *,.bookingBox *:before,.bookingBox *:after,select::picker-icon{transition:none!important;animation:none!important}\n}\n\n.zonePref .daySwitch{margin:0 4px 0 10px}.zonePref .hint{margin-bottom:0}.zonePref .subtle{font-size:12px}.zonePref .between{gap:10px}\n\n/* Student records: draggable column boundaries and sortable headings. */\n#matrix .resetWidths{font-size:12px;color:var(--muted);white-space:nowrap}\n#matrix .resetWidths:hover{color:var(--accent)}\n.matrix.adjustable{table-layout:fixed}\n.matrix.adjustable th{position:relative;user-select:none;padding:9px 13px}\n.adjustable .matrixSort{border:0;padding:3px 0;font:inherit;background:none;color:inherit;gap:5px}\n.matrixSort path{opacity:.34}\n.adjustable th:not([aria-sort=none]) .matrixSort,.adjustable .matrixSort:hover{color:var(--accent);font-weight:600}\n[aria-sort=ascending] .matrixSort path:first-child,[aria-sort=descending] .matrixSort path:last-child{opacity:1}\n.adjustable .colGrip{position:absolute;right:-5px;top:0;bottom:0;width:12px;cursor:col-resize;touch-action:none;display:grid;place-items:center;z-index:1}\n.adjustable th:last-child .colGrip{right:0}\n.colGrip:before{content:\"\";height:16px;width:1px;border-radius:2px;background:color-mix(in srgb,var(--muted) 35%,transparent)}\n.colGrip:is(:hover,:focus-visible,.dragging):before{width:2px;height:75%;background:var(--accent)}\n.adjustable:has(.dragging){user-select:none;cursor:col-resize}\n.matrix.adjustable .heat{min-width:0;width:auto}\n.adjustable .tiles{gap:clamp(1px,0.2vw,4px)}\n.adjustable .tile{min-width:0}\n.adjustable .matrixPerson{display:flex;align-items:center;gap:6px;justify-content:space-between}\n.adjustable .bookStudent{margin:0;flex:none;white-space:nowrap}\n.matrix.adjustable button.name,.matrix.adjustable button.classTag,.adjustable .pbar span{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}\n.matrix.adjustable button.classTag{margin:0}\n.matrix.adjustable .pbar{min-width:0;max-width:none}\n.matrix.adjustable .pbar .between{flex-wrap:nowrap;gap:5px}\n.matrix.adjustable td{white-space:normal;overflow-wrap:anywhere}\n.matrix.adjustable tr.groupStart td{border-top:2px solid var(--soft)}\n@media(prefers-reduced-motion:no-preference){.colGrip:before{transition:background-color .14s,height .14s}.matrixSort path{transition:opacity .14s}}\n@media(max-width:620px){#matrix .student-tools{flex-wrap:wrap}#matrix #find{flex:1 1 135px}}\n\n\n/* When even minimum widths cannot fit, keep the dates visible while scrolling. */\n.compactMatrix .adjustable:not(.reordering) tr>[data-column=last]:last-child{position:sticky;right:0;z-index:2;box-shadow:-1px 0 var(--line);white-space:nowrap}\n.compactMatrix .adjustable:not(.reordering) td[data-column=last]:last-child{background:var(--panel)}\n.compactMatrix .adjustable:not(.reordering) tbody tr:hover td[data-column=last]:last-child{background:color-mix(in srgb,var(--soft) 60%,var(--panel))}\n.adjustable th[data-column=heat] .between{gap:4px;flex-wrap:nowrap}\n.compactMatrix .adjustable:not(.reordering) th[data-column=last] .colGrip{display:none}\n\n/* Move a heading or use the adjacent resize separator. */\n.matrix.adjustable th,.adjustable .matrixSort{cursor:grab;touch-action:pan-y}\n.matrix.adjustable th:hover{background:color-mix(in srgb,var(--accent) 6%,var(--soft))}\n.matrix.adjustable.reordering,.matrix.adjustable.reordering *{cursor:grabbing;user-select:none}\n.adjustable.reordering .colGrip{opacity:0}\n.adjustable th.movingColumn{background:var(--trans);color:var(--accent)}\n.adjustable th:is(.insertBefore,.insertAfter):after{content:\"\";position:absolute;inset:1px auto 1px 0;width:3px;background:var(--accent);border-radius:3px;z-index:3}\n.adjustable th.insertAfter:after{left:auto;right:0}\n.columnGhost{position:fixed;pointer-events:none;z-index:50;padding:7px 14px;border-radius:8px;transform:translate(-50%,-115%);color:var(--ink);background:var(--accent);box-shadow:0 5px 16px #0f265c30;font-weight:600;font-size:13px;white-space:nowrap}\n@media(prefers-reduced-motion:no-preference){.adjustable th{transition:background-color .15s}.columnGhost{animation:colAppear .14s ease-out}}\n@keyframes colAppear{from{opacity:0;translate:0 5px}}\n\n\n/* The selection column stays first. All other cell styles follow their key. */\n.ledger .lessonRows{table-layout:fixed}\n.ledger .resetWidths{color:var(--muted);white-space:nowrap}\n.ledger .resetWidths:hover{color:var(--accent)}\n.lessonRows th[data-column]{position:relative;cursor:grab;touch-action:pan-y;user-select:none}\n.lessonRows th[data-column]:hover{color:var(--accent);background:var(--trans)}\n.lessonRows th[data-column]:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}\n.lessonRows.adjustable.reordering,.lessonRows.adjustable.reordering *{cursor:grabbing;user-select:none}\n.lessonRows td[data-column]{white-space:normal;overflow-wrap:anywhere}\n.lessonRows td[data-column=date],.lessonRows td[data-column=duration]{word-break:keep-all;overflow-wrap:normal}\n.lessonRows td[data-column=date] .time{white-space:nowrap}\n.lessonRows .student,.lessonRows .type{max-width:100%}\n.lessonRows .student b,.lessonRows .type,.lessonRows button.classTag{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n.lessonRows .type{display:inline-block;vertical-align:middle}\n.lessonRows button.classTag{display:block;max-width:100%;margin:0}\n.lessonRows .meter{min-width:0;max-width:none}\n.lessonRows .meter>span{max-width:none}\n.lessonRows .feedback{white-space:nowrap}\n.lessonRows td[data-column=actions]{padding-inline:10px}\n.lessonRows td[data-column=actions] .row{flex-wrap:nowrap}\n.lessonRows .pickCell:first-child{padding:0 8px;width:48px}\n.lessonRows th.pickCell{position:relative}\n.lessonRows th.pickCell:after{content:\"\";position:absolute;right:0;top:calc(50% - 8px);height:16px;width:1px;background:var(--line)}\n@media(max-width:1430px){.lessonRows .type{display:block}}\n\n\n.lessonRows.adjustable .matrixSort{font-size:inherit;gap:4px;white-space:nowrap}\n.lessonRows .matrixSort:after{content:\"\";position:absolute;inset:0 7px}\n.lessonRows.adjustable th[aria-sort]{padding-block:8px}\n\n/* Drafts share the adjustable table controls, including in the archive. */\n.draftTools .resetWidths{font-size:12px;color:var(--muted);white-space:nowrap}\n.draftTools .resetWidths:hover{color:var(--accent)}\n.draftList .draftTable{padding:0;overflow:hidden}\n.draftTable .grid-scroll{margin:0}\n.draftRows{table-layout:fixed}\n.draftRows th{border-radius:0;padding:10px;position:relative;user-select:none}\n.draftRows th[data-column]{cursor:grab;touch-action:pan-y}\n.draftRows th[data-column]:hover{color:var(--accent);background:var(--trans)}\n.draftRows th[data-column]:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}\n.draftRows.reordering,.draftRows.reordering *{cursor:grabbing;user-select:none}\n.draftRows .matrixSort:after{content:\"\";position:absolute;inset:0 7px}\n.draftRows td{padding:13px 10px;white-space:normal;overflow-wrap:anywhere}\n.draftRows td.notes{white-space:pre-line;min-width:0;max-width:none}\n.draftRows td[data-column=date]{overflow-wrap:normal}\n.draftRows td[data-column=date] span{white-space:nowrap;color:var(--muted)}\n.draftRows td[data-column=duration]{word-break:keep-all;overflow-wrap:normal}\n.draftRows .draftPick{text-align:center;padding:0}\n.draftPick input{vertical-align:middle}\n.draftRows tr:has([data-check]:checked){background:var(--trans)}\n.draftRows .smallgap{gap:4px 5px}\n.draftRows .smallgap button{white-space:nowrap}\n.draftRows .smallgap .icon{padding:4px}\n.draftRows th:first-child:not(.draftPick),.draftRows td:first-child:not(.draftPick){padding-left:12px}";
 const phraseCSS=":host{\n --paper:var(--panel,var(--mxl-panel,#fff));--fg:var(--text,var(--mxl-text,#172a46));--quiet:var(--muted,var(--mxl-muted,#526780));\n --edge:var(--line,var(--mxl-line,#dfe6f2));--fill:var(--soft,var(--mxl-soft,#f4f7fc));--link:var(--accent,var(--mxl-link,#3859d5));\n --tint:color-mix(in srgb,var(--link) 9%,var(--paper));\n position:absolute;z-index:1;right:0;top:0;display:flex;align-items:center;gap:10px;\n font:400 13px/1.55 \"Segoe UI\",\"Microsoft YaHei\",sans-serif;color:var(--fg);text-align:left\n}\n:host([data-below]){position:static;margin-top:5px;flex:0 0 100%;justify-content:flex-end}\n*,*::before,*::after{box-sizing:border-box}\n[hidden]{display:none!important}\nbutton,input{font:inherit;color:inherit;min-width:0}\nbutton{border:none;display:flex;align-items:center;gap:5px;border-radius:7px;cursor:pointer;padding:0;background:transparent;transition:background-color .12s}\nbutton:hover{background:var(--fill)}\nbutton:focus-visible,input:focus-visible{outline:2px solid var(--link);outline-offset:2px}\n[data-open],[data-undo]{height:24px;padding:0 8px;color:var(--link);font-weight:600;font-size:12px}\n[data-open]{background:var(--tint)}\n[data-open]:hover,[data-undo]:hover{background:color-mix(in srgb,var(--link) 16%,var(--paper))}\n[data-undo]{padding:0 3px;color:var(--quiet)}\ndialog{\n color:var(--fg);background:var(--paper);border:1px solid var(--edge);border-radius:17px;font:inherit;\n box-shadow:0 24px 90px #06133135;padding:0;width:min(690px,95vw);max-width:none;max-height:none;\n height:min(555px,88dvh);overflow:hidden;isolation:isolate\n}\ndialog[open]{display:flex;flex-direction:column}\ndialog::backdrop{background:rgba(11,24,49,.38)}\n.head,.tools,.modes,.foot,.query,.foot label,h2{display:flex;align-items:center}\n.head,.tools,.foot{justify-content:space-between;padding:0 21px;gap:12px}\n.head{padding-block:16px 12px}\nh2{font-size:18px;font-weight:680;line-height:1.45;margin:0;gap:10px}\nh2 span{font-size:12px;font-weight:550;padding:2px 8px;color:var(--link);border-radius:6px;background:var(--tint)}\n[data-cancel]{padding:6px;color:var(--quiet)}\n.tools{padding-bottom:16px}\n.query{flex:1;min-width:0;gap:8px;border-radius:8px;background:var(--paper);border:1px solid var(--edge);padding:0 11px;color:var(--quiet)}\n.query:focus-within{border-color:var(--link);box-shadow:0 0 0 2px var(--tint)}\n.query input{font-size:13px;line-height:36px;flex:1;color:var(--fg);background:none;outline:none;border:none;padding:0}\n.query input::placeholder{color:var(--quiet)}\n.modes{background:var(--fill);padding:3px;border-radius:9px;gap:3px;color:var(--quiet)}\n.modes button{padding:0 16px;height:32px}\n.modes [aria-pressed=true]{background:var(--paper);box-shadow:0 1px 4px #12224321;color:var(--link);font-weight:650}\n.body{display:grid;grid-template-columns:137px 1fr;flex:1;min-height:0;border-block:1px solid var(--edge)}\nnav,.results{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}\nnav{background:var(--fill);padding:11px 9px;border-right:1px solid var(--edge);display:flex;flex-direction:column;gap:3px}\nnav button{height:36px;flex-shrink:0;padding:0 13px;color:var(--quiet);white-space:nowrap}\nnav button:hover{background:var(--paper)}\nnav [aria-pressed=true]{background:var(--tint);color:var(--link);font-weight:650}\n.results{padding:6px 11px}\n.results button{display:block;text-align:left;padding:11px 12px;width:100%;white-space:normal;line-height:1.65}\n.results button+button{border-top:1px solid var(--edge);border-radius:0}\n.results button:hover,.results button:focus-visible{background:var(--tint);border-radius:8px}\nstrong{display:block;font-size:12px;color:var(--link);margin-bottom:3px;font-weight:600}\n.results span{font-size:14px;display:block}\n.results small{font-size:13px;color:var(--quiet);display:block;margin-top:5px}\n.results b{font-weight:600;margin-right:8px}\n.results p{color:var(--quiet);margin:60px auto;line-height:2;text-align:center}\n.foot{padding-block:14px;flex-wrap:wrap}\n.foot label{cursor:pointer;gap:7px}\n.foot input{margin:0;accent-color:var(--link);width:15px;height:15px}\n.foot span{font-size:12px;color:var(--quiet);margin-left:auto}\n@media(max-width:580px){\n .head,.tools,.foot{padding-inline:13px;gap:7px}.modes button{padding:0 8px}.query{gap:4px;padding-inline:7px}\n .body{grid-template-columns:1fr;grid-template-rows:auto 1fr}\n nav{flex-direction:row;overflow-x:auto;max-width:95vw;padding:6px}\n nav button{height:31px;padding-inline:9px}.results{padding:5px}\n .foot{padding-block:9px}.results button{padding:10px}\n}";
 const zoneCSS=":host([data-mxl-clock]){\n --panel:var(--mxl-panel,#fff);--text:var(--mxl-text,#193151);--muted:var(--mxl-muted,#566783);\n --soft:var(--mxl-soft,#f2f5fb);--accent:var(--mxl-link,#2455ce);--line:var(--mxl-border,#d6deeb);\n --ink:var(--mxl-ink,#fff);--warn:var(--mxl-warn,#b34d06);\n font:400 13px/1.5 \"Segoe UI\",\"Microsoft YaHei\",sans-serif;color:var(--text)\n}\n.zone-field,.zone-field *,.zone-switch,.zone-switch *{box-sizing:border-box}\n.zone-field [hidden]{display:none!important}\n.zone-field{min-width:0;font-size:13px;font-weight:500;color:var(--text)}\n.zone-row,.zone-switch,.zone-below,.zone-pending{display:flex;align-items:center;gap:7px;flex-wrap:wrap}\n.zone-row,.zone-below{justify-content:space-between}\n.zone-row{min-height:24px;margin-top:-3px;margin-bottom:4px}\n.zone-switch{display:inline-flex;padding:3px;background:var(--soft);border-radius:8px;gap:3px;flex-wrap:nowrap}\n.zone-switch button,.zone-field button{font:500 12px/1.45 \"Segoe UI\",\"Microsoft YaHei\",sans-serif;display:inline-flex;justify-content:center;align-items:center;white-space:nowrap;border:0;padding:4px 9px;background:transparent;border-radius:6px;cursor:pointer;color:var(--muted)}\n.zone-switch button:hover,.zone-field button:hover{color:var(--accent);background:var(--panel)}\n.zone-switch button[aria-pressed=true]{color:var(--accent);font-weight:650;background:var(--panel);box-shadow:0 1px 4px #0d24431c}\n.zone-field .zone-switch{margin:-2px 0;padding:2px}\n.zone-field .zone-switch button{padding:3px 8px}\n.zone-field input,.zone-field select{display:block;font:500 13px/1.35 \"Segoe UI\",\"Microsoft YaHei\",sans-serif;min-width:0;width:100%;padding:8px 10px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:9px;min-height:38px}\n.zone-switch button:focus-visible,.zone-field :is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}\n.native-clock input{font-size:14px;border-radius:4px;min-height:32px;padding:5px 10px;box-shadow:0 0 0 1px var(--line) inset;border:none}\n.zone-field input::-webkit-calendar-picker-indicator{cursor:pointer}\n.zone-field input:disabled,.zone-field button:disabled{opacity:.65;cursor:default}\n.zone-note,.zone-pending span{font-size:12px;font-weight:400;line-height:1.55;color:var(--muted)}\n.zone-below{margin-top:5px;gap:3px}\n.zone-field button[data-original]{padding:1px 3px;color:var(--accent)}\n.zone-field.native-clock .zone-row{justify-content:flex-end;margin:0 0 6px}\n.native-clock .zone-row label{display:none}\n:host([data-above]) .native-clock .zone-row{position:absolute;right:0;top:var(--clock-top);margin:0}\n.zone-pending{margin-top:6px;gap:6px}\n.zone-pending span{flex:1;min-width:100px}\n.zone-pending button[data-apply]{color:var(--ink);background:var(--accent);font-weight:600;padding:6px 12px}\n.zone-note.zone-error,.zone-pending .zone-error{color:var(--warn)}\n.zone-fold select{padding:5px 7px;min-height:32px;margin-top:6px}\n.zone-field.show-original>input,.zone-field.show-original>.zone-row,.zone-field.show-original>.zone-fold{display:none}\n.zone-field.show-original .zone-below{margin-bottom:6px}\n.roof .dateLabel .zone-switch{border:1px solid var(--line)}\n.roof .dateLabel .zone-switch button{font-size:12px;padding:3px 9px}\n.roof .dateLabel time{white-space:nowrap}\n@media(max-width:1110px){.roof .dateLabel time{font-size:12px}.roof .dateLabel svg{display:none}.roof .dateLabel .zone-switch button{padding-inline:6px}}\n@media(max-width:900px){.workspace .roof{height:auto;min-height:56px;flex-wrap:wrap;padding-block:8px;gap:6px}.roof .dateLabel{gap:6px}}\n@media(max-width:640px){.roof .dateLabel time{display:none}.roof .dateLabel .zone-switch button{padding-inline:5px}}";
+// Enrollment belongs to a student across lessons. Never attach it to a portal record.
+const Enrollment=(()=>{
+ const defaults=['留学班','单项目','双项目','求职班','待核对','未分类'];
+ const empty='未分类';
+ const key=name=>name.normalize('NFKC').replace(/\s+/gu,'').toLowerCase();
+ const initialRoster=null;
+ let roster=new Map();
+ function loadRoster(){
+   const slot=namespace('enrollments');
+   const raw=GM_getValue(slot,'');
+   const seed=initialRoster?.teacher===owner?initialRoster:null;
+   const rows=raw?JSON.parse(raw):seed?.rows||[];
+   roster=new Map(rows.map(row=>[key(row.name),row]));
+   // A personal roster revision touches only the named students, once per teacher.
+   const revision=namespace('rosterRevision');
+   if(seed?.revision&&GM_getValue(revision,'')!==seed.revision){
+     for(const row of seed.changes){
+       const k=key(row.name);
+       roster.set(k,{...roster.get(k),...row});
+     }
+     GM_setValue(slot,JSON.stringify([...roster.values()]));
+     GM_setValue(revision,seed.revision);
+   }else if(!raw&&seed)GM_setValue(slot,JSON.stringify(rows));
+ }
+ const canonical=name=>roster.get(key(name))?.aliasOf||name;
+ const group=name=>roster.get(key(canonical(name)))?.group||empty;
+ const hidden=name=>!!roster.get(key(canonical(name)))?.hidden;
+ const visible=rows=>rows.filter(row=>!hidden(row.name));
+ const matches=(name,value)=>!value||group(name)===value;
+ function groups(active=''){
+   const extra=new Set([...roster.values()].filter(r=>!r.hidden&&r.group).map(r=>r.group));
+   if(active)extra.add(active);
+   return [...defaults.slice(0,4),...[...extra].filter(g=>!defaults.includes(g)),...defaults.slice(4)]
+ }
+ function tag(name){
+   const value=group(name),i=defaults.indexOf(value);
+   const label=esc(name+' · '+value+'，修改报名班型');
+   return action('edit-class',esc(value),name,'classTag classTone'+(i<0?'Custom':i),
+     `title="${label}" aria-label="${label}"`)
+ }
+ function filter(current){
+   return `<select id="classFilter" aria-label="按报名班型筛选">${option('','全部班型',current)}${optList(groups(current),current)}</select>`
+ }
+ function tabs(names,current){
+   const counts=new Map();
+   for(const name of names.keys()){const g=group(name);counts.set(g,(counts.get(g)||0)+1)}
+   return `<div class="row classTabs" role="group" aria-label="按班型筛选，人数按已同步的学生姓名统计">${['',...groups(current)].map(g=>
+     action('by-class',esc(g||'全部班型')+`<b>${g?counts.get(g)||0:names.size}</b>`,g,g===current?'sel':'',`aria-pressed="${g===current}"`)).join('')}</div>`
+ }
+ function edit(person){
+   const names=new Map(),known=new Set();
+   if(person)names.set(key(person),person);
+   else{
+     for(const [k,row] of roster)if(!row.hidden&&!row.aliasOf)names.set(k,row.name);
+     for(const {name:raw} of [...state.history,...LiveRows.read().rows]){
+       const name=canonical(raw);
+       if(name&&!hidden(name)){names.set(key(name),name);known.add(key(name))}
+     }
+   }
+   const archived=[...roster.values()].filter(row=>row.hidden);
+   const visibility=person
+     ?`<label class="inline"><input type="checkbox" data-hide-name="${esc(person)}">隐藏此学生的上课记录，不计入统计和导出</label>`
+     :archived.length?`<details class="hiddenRoster"><summary>已隐藏 · ${archived.length} 人</summary>
+       ${archived.map(row=>`<label class="inline"><input type="checkbox" data-show-name="${esc(row.name)}">恢复显示 ${esc(row.name)}</label>`).join('')}</details>`:'';
+   const list=groups();
+   const sorted=[...names.values()].sort((a,b)=>list.indexOf(group(a))-list.indexOf(group(b))||a.localeCompare(b,'zh'));
+   const rows=sorted.map(name=>{
+     const g=group(name);
+     return `<label class="classRow"><span>${esc(name)}${!person&&!known.has(key(name))?'<small>暂无上课记录</small>':''}</span>
+       <select data-class-name="${esc(name)}" data-original="${esc(g)}" aria-label="${esc(name)}的报名班型">${optList(list,g)}</select></label>`
+   }).join('');
+   pop(person?'修改报名班型':'管理班型 · '+sorted.length+' 人',`
+     <p class="hint">${esc(owner)}老师 · 仅保存在本机。按姓名匹配，忽略空格和英文大小写。同名学生共用班型，修改会应用到所有课次。</p>
+     ${visibility}
+     <div class="classRoster">${rows||'<p class="hint">暂无学生，请先同步上课记录。</p>'}</div>
+     ${rows?`<div class="row addClass"><input id="newClass" maxlength="16" placeholder="新班型名称" aria-label="新班型名称">${action('add-class','添加选项')}</div>
+     <p class="hint">新班型分配给学生后保存。选择「未分类」可清除已有班型。</p>`:''}
+     ${rows||visibility?`
+     <div class="bottom row">${action('close','取消')}<span class="push"></span>${action('save-class','保存班型','','primary')}</div>`:''}`,'classes');
+   $('#pop [data-class-name]')?.focus()
+ }
+ function add(){
+   const input=$('#newClass'),value=input.value.trim();
+   if(!value||value==='全部班型'||value.length>16)fail('请输入 1 至 16 字的有效班型名称');
+   const selects=$$('#pop [data-class-name]');
+   if([...selects[0].options].some(o=>o.value===value))fail('该班型已存在，请直接选择');
+   for(const el of selects)el.add(new Option(value,value));
+   if(selects.length===1)selects[0].value=value;
+   input.value='';
+   toast(selects.length===1?'已选中新班型，请保存':'已添加选项，请为学生选择后保存')
+ }
+ function saveClasses(){
+   const edits=$$('#pop [data-class-name]').filter(el=>el.value!==el.dataset.original);
+   const toggles=$$('#pop [data-hide-name]:checked,#pop [data-show-name]:checked');
+   if($('#newClass')?.value.trim())fail('请先添加新班型并分配给学生，或清空输入框');
+   loadRoster();
+   const next=new Map(roster);
+   for(const el of edits){
+     const {className:name,original}=el.dataset;
+     if(hidden(name)||group(name)!==original)fail('班型已在其他窗口修改，请重新打开核对');
+     if(el.value===empty)next.delete(key(name));
+     else next.set(key(name),{name,group:el.value})
+   }
+   for(const {dataset:d} of toggles){
+     const name=d.hideName||d.showName,k=key(name),row=next.get(k);
+     if(d.hideName)next.set(k,{...row,name,hidden:true});
+     else if(row?.group)next.set(k,{name,group:row.group});
+     else next.delete(k)
+   }
+   const changed=new Set([...edits,...toggles].map(({dataset:d})=>key(d.className||d.hideName||d.showName))).size;
+   if(changed)GM_setValue(namespace('enrollments'),JSON.stringify([...next.values()]));
+   roster=next;
+   if(view.student&&hidden(view.student))view.student='';
+   if(view.student&&!matches(view.student,view.group))view.group='';
+   closePopup();render(true);
+   if(changed)toast('已更新 '+changed+' 名学生')
+ }
+ function handle(k,v){
+   if(k==='edit-class')edit(v);
+   else if(k==='manage-classes')edit('');
+   else if(k==='add-class'&&popup==='classes')add();
+   else if(k==='save-class'&&popup==='classes')saveClasses();
+   else return false;
+   return true
+ }
+ function students(){
+   const names=new Map();
+   const add=name=>{if(name&&!hidden(name))names.set(key(canonical(name)),canonical(name))};
+   for(const row of roster.values())add(row.name);
+   for(const r of [...state.history,...LiveRows.read().rows,...state.events.filter(e=>e.source==='manual')])add(r.name);
+   return [...names.values()].sort((a,b)=>a.localeCompare(b,'zh'))
+ }
+ return {groups,students,load:loadRoster,canonical,group,visible,matches,tag,filter,tabs,handle}
+})();
+
+// Local presentation preferences, kept separate from the roster and lesson records.
+function createTableColumns(kind){
+ const draft=kind==='draft',ledger=kind==='ledger',records=draft||ledger;
+ const container=draft?'.draftList':ledger?'.ledger':'#matrix';
+ const tableClass=draft?'draftRows':ledger?'lessonRows':'matrix';
+ const tableSelector='.'+tableClass+'.adjustable';
+ const gridSelector=draft?'.draftList .grid-scroll':ledger?'#ledgerBody .grid-scroll':'#matrix-results .grid-scroll';
+ const layoutKey=kind+'-layout';
+ const fixedWidth=()=>ledger?48:draft&&bucket==='draft'?42:0;
+ const flexKeys=draft?['feedback','actions','course','status','name','date','duration','progress']:ledger?['feedback','course','progress','name','date','duration','group','actions']:['heat','course','last'];
+ const columns=draft?[
+   ['name','学生',132,82],['course','课程',142,82],['progress','进度',88,74],
+   ['date','上课时间',166,110],['duration','时长',110,74],['feedback','上课内容',230,110],
+   ['status','状态',136,84],['actions','操作',330,176]
+ ]:ledger?[
+   ['name','学生',186,128],['group','报名班型',112,94],['date','上课时间',172,112],
+   ['course','课程',165,92],['progress','项目进度',158,104],['duration','时长',132,84],
+   ['feedback','上课内容',290,110],['actions','操作',160,146]
+ ]:[
+   ['name','学生',168,122],['group','报名班型',116,106],['count','节数',78,76],
+   ['time','累计时长',128,118],['heat','每月节数',250,200],
+   ['course','最近课程 · 进度',170,142],['last','最近上课',120,116]
+ ];
+ const sorts={group:'按报名班型',count:'按节数',time:'按时长',last:'最近上课',name:'按姓名'};
+ const sortable=k=>records?columns.some(([id])=>id===k&&id!=='actions'):Object.hasOwn(sorts,k);
+ let recordSort='date';
+ const sortKey=()=>records?recordSort:view.sort;
+ const ascending=k=>['name','group','course','feedback','status'].includes(k)!==reverse;
+ const defaults=columns.map(c=>c[0]);
+ let sequence=[...defaults];
+ let widths={},reverse=false;
+ function load(){
+   let saved;
+   try{saved=JSON.parse(GM_getValue(namespace(layoutKey),'{}'))}catch{}
+   if(records)recordSort=sortable(saved?.sort)?saved.sort:'date';
+   else view.sort=sortable(saved?.sort)?saved.sort:'group';
+   const stored=Array.isArray(saved?.sequence)?saved.sequence:[];
+   sequence=[...new Set([...stored.filter(k=>defaults.includes(k)),...defaults])];
+   reverse=sortable(saved?.sort)&&saved.reverse===true;
+   widths={};
+   for(const [k,,,min] of columns){
+     const n=saved?.widths?.[k];
+     if(Number.isInteger(n)&&n>=min&&n<=4096)widths[k]=n
+   }
+ }
+ function save(){
+   ensureOwner();
+   GM_setValue(namespace(layoutKey),JSON.stringify({widths,sequence,sort:sortKey(),reverse}))
+ }
+ function tools(){
+   const resetButtons=`${action('reset-order','恢复列序','','link resetWidths','title="只恢复列的默认排列顺序"'+(sequence.every((k,i)=>k===defaults[i])?' hidden':''))}${action('reset-widths','重置列宽','','link resetWidths','title="恢复所有列的默认宽度"')}`;
+   if(records)return resetButtons;
+   return `${resetButtons}<select id="sort" aria-label="学生排序">${Object.entries(sorts).map(([k,t])=>option(k,t,view.sort)).join('')}</select>`
+ }
+ // Compare typed values rather than formatted cell text. Leave unknowns last
+ // in both directions, then show the newest lesson first for ties.
+ function orderLessons(rows,statusText){
+   const key=sortKey(),direction=ascending(key)?1:-1;
+   const rank=key==='group'?new Map(Enrollment.groups().map((g,i)=>[g,i])):null;
+   const value={
+     name:draft?r=>r.name?.trim():studentLabel,
+     status:statusText,
+     group:r=>rank.get(Enrollment.group(r.name)),
+     date:r=>r.start,
+     course:r=>r.course?.trim(),
+     progress:r=>/^\d+(?:\.\d+)?%$/.test(r.progress)?parseFloat(r.progress):null,
+     duration:r=>Number.isFinite(r.minutes)&&r.minutes>0?r.minutes:null,
+     feedback:r=>r.content?.trim()
+   }[key];
+   const text=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
+   const values=new Map(rows.map(row=>[row,value(row)]));
+   rows.sort((a,b)=>{
+     const x=values.get(a),y=values.get(b);
+     const missingX=x==null||x==='',missingY=y==null||y==='';
+     if(missingX!==missingY)return missingX?1:-1;
+     const order=missingX?0:typeof x==='number'?x-y:text.compare(x,y);
+     return direction*order||b.start-a.start
+   })
+ }
+
+
+ function order(entries){
+   const rank=new Map(Enrollment.groups().map((g,i)=>[g,i]));
+   for(const e of entries)e.group=Enrollment.group(e.name);
+   const compare={
+     group:(a,b)=>rank.get(a.group)-rank.get(b.group),
+     name:(a,b)=>a.name.localeCompare(b.name,'zh'),
+     count:(a,b)=>b.rs.length-a.rs.length,
+     time:(a,b)=>b.minutes-a.minutes,
+     last:(a,b)=>b.latest.start-a.latest.start
+   };
+   entries.sort((a,b)=>(reverse?-1:1)*compare[view.sort](a,b)||(view.sort==='group'&&compare.count(a,b))||compare.time(a,b)||compare.last(a,b)||compare.name(a,b))
+ }
+ function refresh(focus){
+   if(records){mount();return}
+   const box=$('#matrix-results'),left=box.querySelector('.grid-scroll')?.scrollLeft||0;
+   box.innerHTML=matrixResults(boardData());
+   mount();
+   const grid=box.querySelector('.grid-scroll');
+   if(grid)grid.scrollLeft=left;
+   if(focus)box.querySelector('[data-do="matrix-sort"][data-v="'+focus+'"]')?.focus({preventScroll:true})
+ }
+ function sort(k,header){
+   if(!sortable(k))return;
+   reverse=!!header&&sortKey()===k&&!reverse;
+   if(records){recordSort=k;save();return}
+   view.sort=k;$('#sort').value=k;
+   save();refresh(header?k:null)
+ }
+ function reset(k){
+   if(k)delete widths[k];else widths={};
+   save();refresh();
+   if(k)$(container+' [data-resize="'+k+'"]')?.focus({preventScroll:true})
+ }
+ function size(k){return widths[k]||columns.find(c=>c[0]===k)[2]}
+ const baseMinimum=columns.reduce((sum,c)=>sum+c[3],0);
+ // Fit saved preferences to this viewport without writing the fitted values back.
+ function fit(available,preferred,active=''){
+   const fixed=fixedWidth(),limit=Math.max(baseMinimum+fixed,Math.floor(available));
+   const result={...preferred};
+   let over=columns.reduce((sum,[key])=>sum+result[key],fixed)-limit;
+   const pos=sequence.indexOf(active);
+   const neighbors=[...sequence.slice(pos+1),...sequence.slice(0,pos).reverse()];
+   const flexible=neighbors.filter(k=>flexKeys.includes(k));
+   if(records&&over<0&&!active&&!Object.keys(widths).length){
+     const extra=-over;
+     for(const [key,share] of Object.entries(draft?{name:.1,course:.1,date:.08,status:.12,actions:.22}:{name:.12,date:.1,course:.16,progress:.12})){
+       const grow=Math.floor(extra*share);
+       result[key]+=grow;over+=grow
+     }
+   }
+   if(over<0){
+     const fill=active?flexible[0]:flexKeys.find(k=>!widths[k])||flexKeys[0];
+     result[fill]-=over
+   }
+   // Keep a dragged divider under the pointer while the adjacent columns have room.
+   if(active&&over>0){
+     const priority=flexible;
+     for(const key of priority){
+       if(key===active||over<=0)continue;
+       const min=columns.find(c=>c[0]===key)[3];
+       const take=Math.min(over,result[key]-min);
+       result[key]-=take;over-=take
+     }
+   }
+   // Reclaim oversize columns first. Only shorten ordinary cells if still needed.
+   for(const floor of [2,3]){
+     if(over<=0)break;
+     const room=columns.map(c=>c[0]===active?0:Math.max(0,result[c[0]]-c[floor]));
+     let total=room.reduce((s,n)=>s+n,0);
+     for(const [i,[key]] of columns.entries()){
+       if(!room[i])continue;
+       const take=Math.min(room[i],Math.round(over*room[i]/total));
+       result[key]-=take;over-=take;total-=room[i]
+     }
+   }
+   if(active&&over>0)result[active]-=over;
+   return result
+ }
+ function apply(table,sizes){
+   for(const col of table.querySelectorAll('col[data-col]')){
+     const k=col.dataset.col;
+     col.style.width=sizes[k]+'px';
+     table.querySelector('[data-resize="'+k+'"]').setAttribute('aria-valuenow',sizes[k])
+   }
+ }
+ const preferred=()=>Object.fromEntries(columns.map(([k])=>[k,size(k)]));
+ function layout(grid){
+   const table=grid?.querySelector(tableSelector);
+   if(!table||table.querySelector('.dragging'))return;
+   if(!grid.clientWidth){apply(table,preferred());return}
+   const minimum=baseMinimum+fixedWidth();
+   grid.classList.toggle('compactMatrix',grid.clientWidth<minimum);
+   const sizes=fit(grid.clientWidth,preferred());
+   if(records&&grid.clientWidth<minimum){
+     for(const [k,,normal] of columns)sizes[k]=Math.min(size(k),Math.max(normal,grid.clientWidth-60))
+   }else if(grid.clientWidth<minimum){
+     for(const [k,,normal] of columns)if(k!=='last')sizes[k]=Math.min(size(k),Math.max(normal,grid.clientWidth-sizes.last))
+   }
+   apply(table,sizes)
+ }
+ const observer=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+   for(const {target} of entries)layout(target)
+ }):null;
+ function mount(){
+   cancelMove?.();observer?.disconnect();
+   const grid=$(gridSelector);
+   if(!grid)return;
+   arrange(grid.querySelector("table"));layout(grid);observer?.observe(grid)
+ }
+
+ function header(timeline){
+   const fixed=fixedWidth(),minimum=baseMinimum+fixed;
+   const pick=draft&&fixed?'<th class="draftPick" scope="col" aria-label="选择草稿"></th>':ledger?'<th scope="col" class="pickCell"><label title="全选本页或取消本页选择"><input type="checkbox" id="pickPage" aria-label="全选本页"></label></th>':'';
+   const cols=columns.map(([k])=>`<col data-col="${k}" style="width:${size(k)+'px'}">`).join('');
+   const row=columns.map(([k,title,,min])=>{
+     const selected=sortKey()===k,asc=ascending(k);
+     const dir=selected?(asc?'ascending':'descending'):'none';
+     const heat=k==='heat';
+     const label=heat?`<div class="between"><span>${timeline[0]}</span>每月节数<span>${timeline.at(-1)}</span></div>`:title;
+     const caret='<svg aria-hidden="true" width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><path d="M1 6 5 1 9 6Z"/><path d="M1 8 5 13 9 8Z"/></svg>';
+     const head=sortable(k)?action(draft?'draft-sort':ledger?'ledger-sort':'matrix-sort',title+caret,k,'matrixSort',`title="点击按${title}排序，左右拖动换位置"`):label;
+     return `<th scope="col" title="左右拖动换位置，或按 Alt + 左右方向键" ${sortable(k)?'':'tabindex="0"'} ${sortable(k)?'aria-sort="'+dir+'"':''}>${head}
+       <span class="colGrip" data-resize="${k}" role="separator" tabindex="0" aria-orientation="vertical" aria-label="调整${title}列宽" aria-valuenow="${size(k)}" aria-valuemin="${min}" aria-valuemax="4096" title="${k==='last'?'向左拖动加宽，向右拖动缩窄':'左右拖动调整列宽'}，双击恢复"></span></th>`
+   }).join('');
+   return `<table class="${tableClass} adjustable" style="width:100%;min-width:${minimum}px"><colgroup>${fixed?`<col style="width:${fixed}px">`:''}${cols}</colgroup><thead><tr>${pick}${row}</tr></thead>`
+ }
+ function snapshot(table){
+   return Object.fromEntries(Array.from(table.querySelectorAll('col[data-col]'),c=>[c.dataset.col,parseInt(c.style.width,10)]))
+ }
+ function resize(handle,n,start){
+   const k=handle.dataset.resize,table=handle.closest('table'),grid=table.parentElement;
+   const px=Math.min(4096,Math.max(+handle.getAttribute('aria-valuemin'),Math.round(n)));
+   const wanted={...start,[k]:px};
+   if(grid.clientWidth>0&&grid.clientWidth<baseMinimum+fixedWidth()){
+     if(k==='last')return;
+     widths[k]=px;
+     apply(table,{...start,[k]:px});
+     return
+   }
+   const sizes=grid.clientWidth?fit(grid.clientWidth,wanted,k):wanted;
+   apply(table,sizes);
+   widths={};
+   for(const [key,,normal] of columns)if(sizes[key]!==normal)widths[key]=sizes[key]
+ }
+
+ // Each column, header and data cell travels as a unit. The original markup
+ // always uses the canonical order, including after search or sorting.
+ function arrange(table){
+   const rows=[table.querySelector('colgroup'),...table.rows],offset=fixedWidth()?1:0;
+   for(const row of rows){
+     const cells=new Map(Array.from(row.children).slice(offset).map((cell,i)=>{
+       const k=cell.dataset.column||defaults[i];
+       cell.dataset.column=k;return [k,cell]
+     }));
+     sequence.forEach((key,i)=>{
+       if(row.children[i+offset]!==cells.get(key))row.insertBefore(cells.get(key),row.children[i+offset])
+     })
+   }
+   const reset=$(container+' [data-do="reset-order"]');
+   if(reset)reset.hidden=sequence.every((key,i)=>key===defaults[i]);
+   for(const h of table.querySelectorAll('.colGrip')){
+     const end=h.dataset.resize===sequence.at(-1);
+     h.title=(end?'向左拖动加宽，向右拖动缩窄':'左右拖动调整列宽')+'，双击恢复'
+   }
+ }
+ function commitOrder(next,focusKey){
+   if(next.every((k,i)=>k===sequence[i]))return;
+   const table=$(tableSelector);
+   const animate=table&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof table.animate==='function';
+   const before=animate?new Map(Array.from(table.rows[0].cells,c=>[c,c.getBoundingClientRect().left])):null;
+   sequence=next;save();
+   if(!table)return;
+   arrange(table);
+   if(animate){
+     const shifts=Array.from(table.rows[0].cells,c=>before.get(c)-c.getBoundingClientRect().left);
+     for(const row of table.rows)for(const [i,cell] of Array.from(row.cells).entries()){
+       if(shifts[i])cell.animate([{transform:'translateX('+shifts[i]+'px)'},{transform:'none'}],{duration:180,easing:'ease-out'})
+     }
+   }
+   if(focusKey)table.querySelector('th[data-column="'+focusKey+'"] .matrixSort,th[data-column="'+focusKey+'"][tabindex]')?.focus({preventScroll:true})
+ }
+ function move(key,to){
+   const next=sequence.filter(k=>k!==key);
+   next.splice(to,0,key);
+   commitOrder(next,key)
+ }
+ function resetOrder(){commitOrder([...defaults],defaults[0])}
+ let cancelMove=null,dragClick=false;
+ function startMove(e,th){
+   if(cancelMove||task||popup)return;
+   const table=th.closest('table'),grid=table.parentElement,key=th.dataset.column;
+   const origin=sequence.indexOf(key),x=e.clientX,id=e.pointerId,teacher=owner;
+   if(origin<0)return;
+   const target=e.target.closest('button')||th;
+   const listeners=new AbortController(),opts={signal:listeners.signal};
+   let chip=null,marker=null,to=origin,pointer=x,frame=0;
+   function update(){
+     if(!table.isConnected||teacher!==owner)return finish(false);
+     const cells=Array.from(th.parentElement.cells).filter(c=>c.dataset.column);
+     const box=grid.getBoundingClientRect();
+     const rects=cells.map(c=>c.getBoundingClientRect());
+     const left=Math.max(box.left,Math.min(box.right,pointer));
+     chip.style.left=Math.max(85,Math.min(innerWidth-85,left))+'px';
+     chip.style.top=(rects[0].top<46?rects[0].bottom+46:rects[0].top)+'px';
+     to=origin;
+     // Dropping inside another heading inserts on the side away from the source.
+     for(let i=0;i<cells.length;i++){
+       const r=rects[i];
+       if(i<origin&&left<r.right-3){to=i;break}
+       if(i>origin&&left>r.left+3)to=i
+     }
+     if(marker!==cells[to]){
+       marker?.classList.remove('insertBefore','insertAfter');
+       marker=cells[to];
+       if(to!==origin)marker.classList.add(to<origin?'insertBefore':'insertAfter')
+     }
+     const dx=left<box.left+30?-12:left>box.right-30?12:0;
+     if(dx&&grid.scrollWidth>grid.clientWidth&&!frame){
+       frame=requestAnimationFrame(()=>{
+         frame=0;
+         const prev=grid.scrollLeft;grid.scrollLeft+=dx;
+         if(prev!==grid.scrollLeft)update()
+       })
+     }
+   }
+   function finish(commit){
+     listeners.abort();cancelMove=null;
+     cancelAnimationFrame(frame);
+     if(!chip)return;
+     chip.remove();marker?.classList.remove('insertBefore','insertAfter');
+     th.classList.remove('movingColumn');table.classList.remove('reordering');
+     if(commit&&teacher===owner&&table.isConnected&&to!==origin)move(key,to)
+   }
+   cancelMove=()=>finish(false);
+   target.setPointerCapture(id);
+   target.addEventListener('pointermove',ev=>{
+     if(ev.pointerId!==id)return;
+     pointer=ev.clientX;
+     if(!chip){
+       if(Math.abs(pointer-x)<6)return;
+       dragClick=true;table.classList.add('reordering');th.classList.add('movingColumn');
+       chip=document.createElement('span');chip.className='columnGhost';
+       chip.setAttribute('aria-hidden','true');chip.textContent=columns[defaults.indexOf(key)][1];
+       root.append(chip)
+     }
+     update()
+   },opts);
+   target.addEventListener('pointerup',ev=>{if(ev.pointerId===id)finish(true)},opts);
+   for(const name of ['pointercancel','lostpointercapture'])target.addEventListener(name,ev=>{if(ev.pointerId===id)finish(false)},opts);
+   window.addEventListener('blur',cancelMove,opts);
+   window.addEventListener('keydown',ev=>{
+     if(ev.key==='Escape'){ev.stopPropagation();ev.preventDefault();finish(false)}
+   },{...opts,capture:true})
+ }
+
+
+ function install(){
+   // Escape may cancel a drag long before the mouse is released.
+   root.addEventListener('click',e=>{
+     if(dragClick&&e.detail&&e.target.closest(tableSelector+' th[data-column]')){
+       e.stopImmediatePropagation();e.preventDefault();dragClick=false
+     }
+   },true);
+   root.addEventListener('pointerdown',e=>{
+     if(e.isPrimary)dragClick=false;
+     const h=e.target.closest(tableSelector+' .colGrip');
+     if(e.button!==0||!e.isPrimary||!e.isTrusted)return;
+     if(!h){
+       const th=e.target.closest(tableSelector+' th[data-column]');
+       if(th)startMove(e,th);
+       return
+     }
+     e.preventDefault();
+     const grid=h.closest('.grid-scroll'),initial=h.parentElement.getBoundingClientRect().width;
+     const start=snapshot(h.closest('table'));
+     const x=e.clientX,scroll=grid.scrollLeft,teacher=owner,id=e.pointerId;
+     h.setPointerCapture(id);h.classList.add('dragging');
+     const listeners=new AbortController(),opts={signal:listeners.signal};
+     let moved=false;
+     h.addEventListener('pointermove',ev=>{
+       if(ev.pointerId!==id||teacher!==owner)return;
+       const delta=(ev.clientX-x+grid.scrollLeft-scroll)*(h.dataset.resize===sequence.at(-1)?-1:1);
+       if(!moved&&Math.abs(delta)<2)return;
+       moved=true;resize(h,initial+delta,start)
+     },opts);
+     h.addEventListener('lostpointercapture',ev=>{
+       if(ev.pointerId!==id)return;
+       listeners.abort();h.classList.remove('dragging');
+       if(moved&&teacher===owner&&h.isConnected)save()
+     },opts)
+   });
+   root.addEventListener('dblclick',e=>{
+     const h=e.target.closest(tableSelector+' .colGrip');
+     if(h&&e.isTrusted)reset(h.dataset.resize)
+   });
+   root.addEventListener('keydown',e=>{
+     const h=e.target.closest(tableSelector+' .colGrip');
+     if(!e.isTrusted)return;
+     if(!h&&e.altKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
+       const th=e.target.closest(tableSelector+' th[data-column]');
+       if(!th)return;
+       e.preventDefault();
+       const key=th.dataset.column;
+       move(key,Math.max(0,sequence.indexOf(key)+(e.key==='ArrowLeft'?-1:1)));
+       return
+     }
+     if(!h||!['ArrowLeft','ArrowRight','Home'].includes(e.key))return;
+     e.preventDefault();
+     if(e.key==='Home')return reset(h.dataset.resize);
+     resize(h,h.parentElement.getBoundingClientRect().width+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?40:8),snapshot(h.closest('table')));
+     save()
+   })
+ }
+ return {resetOrder,mount,load,tools,order,orderLessons,header,sort,reset,install}
+}
+const BoardColumns=createTableColumns('board');
+const LedgerColumns=createTableColumns('ledger');
+const DraftColumns=createTableColumns('draft');
+const tableLayouts=[BoardColumns,LedgerColumns,DraftColumns];
+
 // Keep lesson timestamps absolute. Only the displayed or entered wall time changes.
 const ZonedClock = (() => {
   'use strict';
@@ -379,6 +926,23 @@ const ZonedClock = (() => {
     return {formatter, cache:new Map()};
   }
   const bj=clock('Asia/Shanghai'), la=clock('America/Los_Angeles');
+  const clocks=new Map([['bj',bj],['la',la]]);
+  function system(){
+    try{
+      const id=new Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if(!id||!/^[-+a-zA-Z0-9_/:.]+$/.test(id))return null;
+      if(id==='Asia/Shanghai')return 'bj';
+      if(id==='America/Los_Angeles')return 'la';
+      if(!clocks.has(id)){
+        const extra=clock(id);
+        const parts=new Intl.DateTimeFormat('zh-CN',{timeZone:id,timeZoneName:'longGeneric'}).formatToParts(0);
+        extra.label=parts.find(p=>p.type==='timeZoneName')?.value||id;
+        clocks.set(id,extra)
+      }
+      return id
+    }catch{return null}
+  }
+  function label(z){return clocks.get(z)?.label||'当地时间'}
   function wallTime(year,month,day,hour,minute,second=0) {
     // setUTCFullYear preserves four-digit years below 0100, unlike Date.UTC.
     const date=new Date(0);
@@ -387,7 +951,7 @@ const ZonedClock = (() => {
     return date.getTime();
   }
   function read(ms,z) {
-    const zone=z==='bj'?bj:z==='la'?la:null;
+    const zone=clocks.get(z);
     if(!zone||!Number.isFinite(ms)||Math.abs(ms)>8640000000000000)return null;
     const instant=Math.floor(Math.trunc(ms)/1000)*1000;
     const {formatter,cache}=zone;
@@ -417,7 +981,7 @@ const ZonedClock = (() => {
     const wall=wallTime(+m[1],+m[2],+m[3],+m[4],+m[5]);
     const wanted=value.replace('T',' ');
     if(new Date(wall).toISOString().slice(0,16).replace('T',' ')!==wanted)return [];
-    // For these two zones the probes bracket both sides of a clock change.
+    // The probes bracket both sides of a clock change.
     // Round-tripping rejects nonexistent times and retains both repeated times.
     const offsets=new Set(), matches=[];
     for(const hours of [-36,0,36]){
@@ -430,7 +994,7 @@ const ZonedClock = (() => {
     }
     return matches.sort((a,b)=>a-b);
   }
-  return {format,candidates,offsetMinutes};
+  return {format,candidates,offsetMinutes,system,label};
 })();
 
 // Google iCal reader. Only the fields used for teacher appointments are retained.
@@ -729,6 +1293,13 @@ const Sync = (() => {
     const draft = blankDraft({
       name: clean(event.name), start: event.start, minutes: event.minutes, eventKey: event.key
     });
+    if(event.source==='manual'){
+      const ref=state.history?.find(r=>nameKey(r.name)===nameKey(event.name)&&(!event.course||r.course===event.course)&&r.start<event.start);
+      draft.student=event.student||'';
+      draft.course=event.course||ref?.course||'';
+      draft.progress=ref?.progress||'';
+      if(typeof completeProjectType==='function')completeProjectType(draft)
+    }
     state.drafts.push(draft);
     return draft;
   }
@@ -809,7 +1380,7 @@ const Sync = (() => {
     for (const event of candidates) if (make(state, event)) stats.created++;
     return stats;
   }
-  return {merge, make};
+  return {merge, make, sameLesson};
 })();
 
 const defaultProjectType='电子游戏';
@@ -1223,7 +1794,7 @@ const Portal = (() => {
       if(Date.now()-started>=15500&&!blocking())verifyHistory('等待教务回执超时');
     },signal,'未能核实保存回执，可能已提交，请先在上课记录中核对，切勿直接重试',16000);
   }
-  return {ready,teacher,read,summary,rows,details,fill,submit,lessonTime,setTime};
+  return {ready,teacher,read,studentField:doc=>fields(doc).student,studentSelection:selected,summary,rows,details,fill,submit,lessonTime,setTime};
 })();
 
 // Dark mode for the host site only. No changes to saved preferences or browser extensions.
@@ -2030,7 +2601,7 @@ const LiveRows = (() => {
 const defaultSettings={match:'一对一',exclude:'80lv',aliases:'',auto:false,poll:false,content:'一对一作业与项目反馈',homework:'根据本次反馈修改并完善项目'};
 const defaults=()=>({events:[],history:[],drafts:[],scanned:0,synced:0,prefs:{...defaultSettings},syncNote:''});
 const uuid=()=>crypto.randomUUID();
-let owner='',state=defaults(),tab='board',agendaMonth=monthOf(Date.now()),selection=new Set(),bucket='draft',task=null,popup='',temporaryURL='',folderName='',editing=null,alertPending=false,fetching=false,queuedFeed='';
+let owner='',state=defaults(),tab='board',selection=new Set(),bucket='draft',task=null,popup='',temporaryURL='',folderName='',editing=null,alertPending=false,fetching=false,queuedFeed='';
 const namespace=(kind)=>'krecord-v1:'+encodeURIComponent(owner)+':'+kind;
 function ensureOwner(){if(!owner||owner!==Portal.teacher())fail('请先登录并确认当前上课老师。')}
 function load(){
@@ -2142,7 +2713,7 @@ function settings(){
  </div><p class="hint">多个词用逗号分隔。匹配 w/ 后的姓名，可将英文名映射为教务姓名。同步最近 90 天至未来 180 天。</p>
  ${ck('poll','教务页在前台时，每 30 分钟同步一次')}${ck('auto','为新识别的约课自动建草稿，不提交')}
  </section><section class="sect"><h3>新草稿模板</h3>${formField('上课内容','content',p.content,'',false,true)}${formField('作业布置','homework',p.homework,'',false,true)}${action('save-prefs','保存日历与模板','','primary')}</section></div>
- <div>${themePanel()}<section class="sect"><h3>打卡图</h3><b id="folder">${esc(folderName||'浏览器下载目录')}</b>
+ <div>${LessonTime.settings()}${themePanel()}<section class="sect"><h3>打卡图</h3><b id="folder">${esc(folderName||'浏览器下载目录')}</b>
  <div class="row">${action('folder','选择保存文件夹')}${action('forget','忘记目录','','link')}</div><p class="hint">上课明细的复制按钮只把打卡图放入剪贴板。要保存文件，请打开图片预览，点击「保存 PNG」。建议选择专用空文件夹，重名时会自动增加序号。</p></section>
  <section class="sect"><h3>本地数据</h3><p class="hint">工作台按当前老师姓名保存。草稿导出包含学生资料，请妥善保管。不会导出订阅链接或文件夹权限。</p>
  <div class="row">${action('backup','导出草稿')}${action('restore','导入草稿')}</div></section></div></div>`
@@ -2180,32 +2751,76 @@ const LessonTime=(()=>{
  const other=z=>z==='bj'?'la':'bj';
  const localValue=(ms,z)=>ZonedClock.format(ms,z).replace(' ','T');
  const floorMinute=ms=>Number.isFinite(ms)?Math.floor(ms/60000)*60000:null;
+ let automatic=false,unavailable=false,nextCheck=0;
+ const manual=()=>owner&&GM_getValue(namespace('timezone'),'bj')==='la'?'la':'bj';
+ const enabled=()=>!!owner&&GM_getValue(namespace('auto-zone'),'off')==='on';
+ function resolve(){
+   const detected=automatic?ZonedClock.system():null;
+   unavailable=automatic&&!detected;
+   nextCheck=Date.now()+60000;
+   return detected||manual()
+ }
  function loadPreference(){
-   displayZone=owner&&GM_getValue(namespace('timezone'),'bj')==='la'?'la':'bj';
-   agendaMonth=monthOf(Date.now())
+   automatic=enabled();
+   displayZone=resolve();
+   agendaViews=makeViews()
+ }
+ function status(){
+   return (unavailable?'未识别系统时区，暂用':automatic?'自动 · ':'手动 · ')+zoneName(displayZone)
+ }
+ function settings(){
+   return `<section class="sect zonePref"><div class="between"><h3 id="auto-zone-label">自动跟随系统时区</h3>
+     <button type="button" role="switch" class="daySwitch" data-do="auto-zone" aria-checked="${automatic}" aria-labelledby="auto-zone-label" aria-describedby="zone-status"></button></div>
+     <span class="subtle" role="status" id="zone-status">${esc(status())}</span>
+     <p class="hint">开启后，课表和新预约跟随电脑时区。已约课程时间不变。顶部手选其他时区会关闭自动跟随。</p></section>`
+ }
+ function toggle(){
+   ensureOwner();
+   GM_setValue(namespace('auto-zone'),automatic?'off':'on');
+   automatic=!automatic;
+   apply(resolve(),true)
+ }
+ function syncZone(force=false){
+   if(!owner||document.hidden||task||popup||site?.blocked()||!force&&Date.now()<nextCheck)return;
+   const prev=automatic,failed=unavailable;
+   automatic=enabled();
+   const z=resolve();
+   apply(z,prev!==automatic||failed!==unavailable)
  }
  function choose(z){
    if(!['bj','la'].includes(z)||z===displayZone||task)return;
    ensureOwner();
-   const now=Date.now(),current=agendaMonth===monthOf(now);
    GM_setValue(namespace('timezone'),z);
+   if(automatic)GM_setValue(namespace('auto-zone'),'off');
+   automatic=unavailable=false;
+   apply(z,true)
+ }
+ function apply(z,changed){
+   if(z===displayZone&&!changed)return;
+   const now=Date.now(),current=Object.values(agendaViews).filter(v=>v.month===monthOf(now));
    displayZone=z;
-   if(current)agendaMonth=monthOf(now);
-   if(site&&site.teacher===owner)site.editor.switchTo(z);
+   for(const view of current)view.month=monthOf(now);
+   if(site&&site.teacher===owner&&!site.blocked())site.editor.switchTo(z);
    if(!$('#app').hidden){
      if(tab==='settings'){
-       // Do not replace the inputs while the teacher is changing templates.
-       const bar=$('.roof .dateLabel');
+       // Leave unsaved calendar rules and lesson templates intact.
+       const bar=$('.roof .dateLabel'),group=$('#app .zone-switch');
        if(bar)bar.innerHTML=Desk.dateLabel();
-       else paintButtons($('#app'),z)
+       else if(group)group.outerHTML=buttons(true);
+       $('#app [data-do="auto-zone"]')?.setAttribute('aria-checked',String(automatic));
+       const note=$('#zone-status');if(note)note.textContent=status()
      }else render(true)
    }
  }
+ function zones(){return [...new Set(['bj','la',displayZone])]}
  function buttons(header=false){
-   return `<div class="zone-switch" role="group" aria-label="切换时区">${['bj','la'].map(z=>
-    `<button type="button" data-zone="${z}" ${header?'data-do="timezone" data-v="'+z+'"':''} aria-pressed="${displayZone===z}" title="${z==='bj'?'中国 · 北京':'美国 · 洛杉矶，自动切换夏令时'}">${zoneName(z)}</button>`
-   ).join('')}</div>`
+   return `<div class="zone-switch" role="group" aria-label="切换时区">${zones().map(z=>{
+     const active=displayZone===z;
+     const title=header&&automatic?(active?status():'切换至'+zoneName(z)+'并关闭自动跟随'):z==='bj'?'中国 · 北京':z==='la'?'美国 · 洛杉矶，自动切换夏令时':z;
+     return `<button type="button" data-zone="${z}" ${header?'data-do="timezone" data-v="'+z+'"':''} aria-pressed="${active}" title="${esc(title)}">${header&&automatic&&active?(unavailable?'暂用 · ':'自动 · '):''}${esc(zoneName(z))}</button>`
+   }).join('')}</div>`
  }
+
  function paintButtons(wrap,z){
    for(const b of wrap.querySelectorAll('[data-zone]'))b.setAttribute('aria-pressed',String(b.dataset.zone===z))
  }
@@ -2220,6 +2835,7 @@ const LessonTime=(()=>{
  }
  function hint(ms,z){
    if(!Number.isFinite(ms))return '';
+   if(z!=='bj'&&z!=='la')return '北京 '+bj(ms);
    const dst=ZonedClock.offsetMinutes(ms,'la')===-420?'夏令时':'冬令时';
    const zone=other(z);
    return (zone==='la'?'洛杉矶':'北京')+' '+ZonedClock.format(ms,zone).replaceAll('-','/')+' · '+(zone==='la'?'': '洛杉矶')+dst
@@ -2233,15 +2849,15 @@ const LessonTime=(()=>{
      if(possible.length===1)known=possible[0];
      else if(!possible.includes(known))known=null;
      reason=!value?'请填写完整的上课时间':!possible.length?
-       (zone==='la'?'洛杉矶夏令时跳过了这个时间，请重新选择':'日期或时间无效'):
+       (zone!=='bj'?'当地时钟跳过了这个时间，请重新选择':'日期或时间无效'):
        known===null?'这个时间出现两次，请选择夏令时或冬令时':'';
      foldBox.hidden=possible.length!==2;
      if(!foldBox.hidden){
-       if(fold.dataset.for!==value){
+       if(fold.dataset.for!==zone+value){
          fold.innerHTML='<option value="">请选择对应的北京时间</option>'+possible.map(ms=>
-           `<option value="${ms}">${ZonedClock.offsetMinutes(ms,zone)===-420?'夏令时 PDT':'冬令时 PST'} · 北京 ${bj(ms)}</option>`
+           `<option value="${ms}">${zone!=='la'?(ms===possible[0]?'第一次':'第二次'):ZonedClock.offsetMinutes(ms,zone)===-420?'夏令时 PDT':'冬令时 PST'} · 北京 ${bj(ms)}</option>`
          ).join('');
-         fold.dataset.for=value
+         fold.dataset.for=zone+value
        }
        fold.value=known===null?'':String(known)
      }
@@ -2276,7 +2892,7 @@ const LessonTime=(()=>{
        e.preventDefault();e.stopPropagation();
        const target=button.dataset.zone;
        if(zone===target)return;
-       try{ensureOwner();switchTo(target);if(zone===target)choose(target)}
+       try{ensureOwner();switchTo(target);if(zone===target&&!automatic)choose(target)}
        catch(err){toast(err.message,true)}
      })
    }
@@ -2285,9 +2901,10 @@ const LessonTime=(()=>{
      const ms=read();if(ms===null)fail(reason);return ms
    }}
  }
- function draft(container,start,eventTime){
+ function draft(container,start,eventTime,onChange){
    const box=container.querySelector('.zone-field');
    const clock=editor(box,start,()=>{
+     onChange?.();
      const label=$('#event-clock');
      if(label)label.textContent=zoneName(clock.zone)+' '+ZonedClock.format(eventTime,clock.zone)
    });
@@ -2416,7 +3033,7 @@ const LessonTime=(()=>{
    else site.sync(info)
  }
  function check(){site?.check()}
- return {buttons,loadPreference,choose,draft,draftValue,setDraft,field,refresh,check,pending:()=>!!site?.blocked()}
+ return {settings,toggle,syncZone,formChoice:z=>{if(!automatic)choose(z)},zones,switchDraft:(input,z)=>drafts.get(input).switchTo(z),draftZone:input=>drafts.get(input).zone,buttons,loadPreference,choose,draft,draftValue,setDraft,field,refresh,check,pending:()=>!!site?.blocked()}
 })();
 
 const LessonPhrases = [
@@ -2688,10 +3305,814 @@ const PhrasePicker=(()=>{
  return {local,refresh}
 })();
 
+// Keep the site's actual Vue select and teleported popup together in their own document.
+const BookingStudent=(()=>{
+ function fields(){
+   return `<div class="studentSlot"><div class="between"><label for="book-name">上课学生 <span class="subtle" id="booking-class"></span></label>
+    <button id="student-source" class="link" type="button">手动输入</button></div>
+    <div class="pickerMount"><input id="book-name" maxlength="80" autocomplete="off" placeholder="输入学生姓名">
+    <button type="button" hidden id="student-current" title="重新选择学生"></button>
+    <span class="pickerWait" hidden>正在加载教务学生名单…</span></div></div>`
+ }
+ function attach(current,record,onPick){
+   const cell=$('.pickerMount'),box=$('#book-name'),change=$('#student-source'),selected=$('#student-current'),wait=$('.pickerWait');
+   let frame=null,check=null,selection=record||'',manual=true,ready=false;
+   box.value=current;
+   function pick(name,student){
+     const changed=box.value!==name;
+     box.value=name;selection=student;
+     if(changed)onPick(name);
+     box.dispatchEvent(new Event('input',{bubbles:true}))
+   }
+   function clear(){
+     clearInterval(check);frame?.remove();frame=null;ready=false;wait.hidden=true;selected.hidden=true
+   }
+   function fallback(error=''){
+     clear();manual=true;box.hidden=false;change.textContent='教务名单';
+     if(error)toast(error+'，可手动输入姓名或重试教务名单',true)
+   }
+   function native(){
+     clear();manual=false;box.hidden=true;change.textContent='手动输入';wait.hidden=false;
+     const host=document.createElement('iframe');
+     frame=host;host.title='教务原版上课学生选择器';host.className='nativeStudents';
+     host.src=location.origin+'/#/lesson';cell.append(host);
+     const until=Date.now()+15000;
+     let mounted=null,update=null;
+     function refresh(){
+       if(!host.isConnected||frame!==host){clearInterval(check);return}
+       try{
+         const doc=host.contentDocument;
+         const user=doc&&Portal.teacher(doc);
+         if(user&&user!==owner)fail('教务账号已切换');
+         if(mounted&&mounted!==doc)fail('教务页已变更');
+         if(!mounted&&user&&user===owner&&doc.location.hash==='#/lesson'){
+           const field=Portal.studentField(doc),input=field?.querySelector('input[role="combobox"]');
+           const select=input?.closest('.el-select');
+           if(select&&!input.disabled){
+             mounted=doc;
+             const css=doc.createElement('style');
+             css.textContent=`
+              html,body{margin:0!important;padding:0!important;overflow:hidden!important;background:transparent!important;min-width:0!important}
+              #app{visibility:hidden!important;overflow:hidden!important;height:0!important;transform:none!important}
+              #app *{visibility:hidden!important}
+              #app :has([data-book-picker]){transform:none!important;overflow:visible!important;contain:none!important;filter:none!important;clip-path:none!important}
+              #app [data-book-picker],#app [data-book-picker] *{visibility:visible!important}
+              #app [data-book-picker]{position:fixed!important;inset:1px 6px auto!important;width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;z-index:10}
+              #app [data-book-picker] .el-select__wrapper{min-height:37px!important}
+              .el-select-dropdown__item{font-size:14px!important}
+              .el-select__popper,.el-select-dropdown{max-width:calc(100vw - 12px)!important}
+              .el-select-dropdown__wrap{max-height:260px!important}
+              body>[role=alert]{display:none!important}
+             `;
+             doc.head.append(css);select.setAttribute('data-book-picker','');
+             for(const el of doc.querySelectorAll('input,button,textarea,select,[tabindex]'))if(!select.contains(el))el.tabIndex=-1;
+             doc.addEventListener('submit',ev=>{ev.preventDefault();ev.stopImmediatePropagation()},true);
+             doc.addEventListener('click',ev=>{
+               if(!select.contains(ev.target)&&!ev.target.closest('.el-select-dropdown,.el-select__popper,[role="option"]')){
+                 ev.preventDefault();ev.stopImmediatePropagation();input.blur()
+               }
+             },true);
+             StudentSearch.install(doc);
+             StudentSearch.describe(input);
+             update=()=>{
+               if(frame!==host||!input.isConnected)return;
+               const expanded=input.getAttribute('aria-expanded')==='true';
+               host.classList.toggle('expanded',expanded);
+               const value=Portal.studentSelection(field);
+               if(!expanded&&value!==selection)pick(value?value.split(/\s*·\s*/)[0].trim():'',value);
+             };
+             new MutationObserver(update).observe(select,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-expanded','class']});
+             host.classList.add('ready');wait.hidden=true;ready=true;
+             update()
+           }
+         }
+         if(!mounted&&Date.now()>until)fail('教务名单加载超时');
+         if(mounted&&(!user||!doc.querySelector('[data-book-picker]')))fail('教务学生控件不可用')
+       }catch(err){fallback(err.message||'无法加载教务名单')}
+     }
+     check=setInterval(refresh,180)
+   }
+   box.addEventListener('input',()=>{if(manual)selection=''});
+   box.addEventListener('change',()=>onPick(box.value.trim()));
+   change.addEventListener('click',()=>{if(manual){pick('','');native()}else{fallback();box.focus();box.select()}});
+   selected.addEventListener('click',()=>{pick('','');native()});
+   if(current){
+     manual=false;selected.hidden=false;box.hidden=true;selected.textContent=record||current;selected.title='点击更换学生';ready=true
+   }else if(location.hostname==='maxsacademyportal.com')native();
+   else fallback();
+   return ()=>{
+     if(!manual&&!ready)fail('请等待教务学生名单加载或切换到手动输入');
+     if(frame){
+       const field=Portal.studentField(frame.contentDocument);
+       if(Portal.teacher(frame.contentDocument)!==owner||!field||field.querySelector('[aria-expanded=true]'))fail('请先确认教务学生选项');
+       const value=Portal.studentSelection(field);
+       if(!value||value!==selection)fail('请从教务下拉菜单选择学生')
+     }
+     const raw=box.value.trim();
+     if(!raw||raw.length>80)fail('请选择学生或输入姓名');
+     return {raw,student:manual?'':selection}
+   }
+ }
+ return {fields,attach}
+})();
+
+// Keep the booking course values independent of the student's native lesson form.
+const BookingCourse=(()=>{
+ function fields(course){
+   return `<div class="courseSlot">
+     <label for="course-search">课程名称</label>
+     <select hidden id="book-course">${option('','一对一辅导',course)}${optList(courses,course)}</select>
+     <div class="coursePicker">
+       <input id="course-search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="course-list" placeholder="选择或搜索课程">
+       <span class="courseChevron" aria-hidden="true"></span>
+       <div class="coursePopup" hidden><div id="course-list" role="listbox" aria-label="课程名称"></div></div>
+     </div>
+   </div>`
+ }
+ function attach(){
+   const value=$('#book-course'),input=$('#course-search'),popup=$('.coursePopup'),list=$('#course-list');
+   const items=Array.from(value.options,o=>o.text);
+   let current=-1,shown=[],chosen=false;
+   const sync=()=>{input.value=items[value.selectedIndex]||''};
+   function close(){
+     popup.hidden=true;input.setAttribute('aria-expanded','false');
+     input.removeAttribute('aria-activedescendant');sync()
+   }
+   function mark(index){
+     current=index;
+     const rows=list.querySelectorAll('[role=option]');
+     for(const row of rows)row.classList.toggle('over',Number(row.dataset.index)===index);
+     const item=list.querySelector('.over');
+     if(!item){input.removeAttribute('aria-activedescendant');return}
+     input.setAttribute('aria-activedescendant',item.id);
+     if(item.offsetTop<list.scrollTop)list.scrollTop=item.offsetTop;
+     else if(item.offsetTop+item.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=item.offsetTop+item.offsetHeight-list.clientHeight
+   }
+   function show(search=''){
+     const term=search.trim().toLowerCase();
+     shown=items.map((_,i)=>i).filter(i=>items[i].toLowerCase().includes(term));
+     list.innerHTML=shown.map(i=>`<div role="option" id="course-item-${i}" data-index="${i}" aria-selected="${i===value.selectedIndex}">${esc(items[i])}</div>`).join('')||'<div class="courseEmpty">没有匹配的课程</div>';
+     popup.hidden=false;input.setAttribute('aria-expanded','true');
+     list.scrollTop=0;
+     mark(shown.includes(value.selectedIndex)?value.selectedIndex:shown[0]??-1)
+   }
+   function choose(index){
+     if(index<0)return;
+     chosen=true;value.selectedIndex=index;close();
+     value.dispatchEvent(new Event('change',{bubbles:true}))
+   }
+   function open(){show();input.placeholder=items[value.selectedIndex];input.value=''}
+   input.addEventListener('click',()=>{if(popup.hidden)open();else if(!input.value)close()});
+   input.addEventListener('input',()=>show(input.value));
+   input.addEventListener('blur',close);
+   input.addEventListener('keydown',ev=>{
+     if(ev.isComposing||ev.keyCode===229)return;
+     if(ev.key==='Escape'&&!popup.hidden){ev.preventDefault();ev.stopPropagation();close();return}
+     if(ev.key==='Enter'&&!popup.hidden){ev.preventDefault();choose(current);return}
+     if(['ArrowDown','ArrowUp','Enter'].includes(ev.key)){
+       ev.preventDefault();
+       if(popup.hidden){open();return}
+       if(shown.length)mark(shown[(shown.indexOf(current)+(ev.key==='ArrowDown'?1:-1)+shown.length)%shown.length])
+     }
+   });
+   input.addEventListener('focus',()=>input.select());
+   list.addEventListener('mousedown',ev=>ev.preventDefault());
+   list.addEventListener('pointermove',ev=>{
+     const row=ev.target.closest('[role=option]');
+     if(row&&current!==+row.dataset.index)mark(+row.dataset.index)
+   });
+   list.addEventListener('click',ev=>{
+     const row=ev.target.closest('[role=option]');
+     if(row)choose(+row.dataset.index)
+   });
+   value.addEventListener('change',sync);sync();
+   return course=>{if(!chosen&&(!course||courses.includes(course))){value.value=course;sync()}}
+ }
+ return {fields,attach}
+})();
+
+// New schedules are finite. Each weekday/time pair becomes its own weekly series.
+const Schedule=(()=>{
+ const names=[...'一二三四五六日'];
+ const clock=n=>String(Math.floor(n%1440/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+ const minutes=s=>Number(s.slice(0,2))*60+Number(s.slice(3));
+ const weekday=ms=>(new Date(ms).getUTCDay()+6)%7;
+ const iso=ms=>new Date(ms).toISOString().slice(0,10);
+ const dateValue=s=>Date.parse(s+'T00:00Z');
+ const label=r=>clock(r.from)+' – '+(r.from+r.length>=1440?'次日 ':'')+clock(r.from+r.length);
+ const durations=[15,30,60,120];
+ function fields(e,initial){
+   const wall=displayTime(initial),date=wall.slice(0,10);
+   const duration=e?.minutes||60;
+   const one=`<div id="single-time" class="row" ${e?'':'hidden'}>${LessonTime.field()}${e?Booking.scope(e):''}</div>`;
+   return `<div class="planBlock">
+     <h4>每节课多长时间？</h4>
+     <div class="row"><div class="durationChoices" role="group" aria-label="课程时长">${[...durations,0].map(n=>`<button type="button" data-duration="${n}" aria-pressed="${n?duration===n:!durations.includes(duration)}">${n?n+' 分钟':'自定义'}</button>`).join('')}</div>
+     <label id="custom-duration" class="inline" ${durations.includes(duration)?'hidden':''}><input type="number" id="book-min" min="1" max="1440" value="${duration}" aria-label="自定义分钟数">分钟</label></div>
+   </div>
+   <div class="planScenes">${e?'':`<div class="planBlock">
+    <h4>在哪段日期上课？</h4>
+    <div class="row planTypes">${[['weeks','按周重复'],['range','自定义日期范围'],['once','仅一次']].map(([k,t])=>`<label class="inline"><input type="radio" name="plan-mode" value="${k}" ${k==='weeks'?'checked':''}>${t}</label>`).join('')}</div>
+    <div class="row" id="plan-dates"><label class="inline">从<input type="date" id="plan-from" value="${date}"></label>
+     <label class="inline" id="plan-count">连续<select id="book-weeks">${Array.from({length:52},(_,i)=>option(String(i+1),(i+1)+' 周','12')).join('')}</select></label>
+     <label class="inline" id="plan-until" hidden>至<input type="date" id="plan-to" value="${iso(dateValue(date)+83*day)}"></label>
+     <span class="subtle" id="plan-end"></span></div>
+   </div>
+   <div class="planBlock" id="weekly-plan">
+    <div class="between"><h4>每周什么时候上课？</h4>
+      <select id="plan-zone" aria-label="排课时区">${LessonTime.zones().map(z=>option(z,z==='bj'?'北京时间 · 上海':zoneName(z),displayZone)).join('')}</select></div>
+    <p class="hint">每个时段预约一节课，可单独调整结束时间，或复制到其他星期。</p>
+    <div id="weekday-rows"></div>
+   </div>`}
+   ${one}</div>`
+ }
+ function attach(e,initial,preview){
+   const input=$('#book-min'),days=$('#weekday-rows'),start=$('#plan-from'),zone=$('#plan-zone');
+   const wall=displayTime(initial),base=minutes(wall.slice(-5));
+   const mode=()=>e?'once':$('#booking input[name="plan-mode"]:checked').value;
+   const rows=names.map((_,i)=>({enabled:i===weekday(dateValue(wall.slice(0,10))),slots:[{from:base,length:+input.value}]}));
+   let opened=-1,copy=-1,cache=null,touched=false;
+   function duration(){
+     const n=Number(input.value);
+     if(!Number.isInteger(n)||n<1||n>1440)fail('请填写 1 至 1440 分钟的时长');
+     return n
+   }
+   function timePick(v,i){
+     const opts=Array.from({length:96},(_,n)=>n*15);
+     if(!opts.includes(v))opts.push(v);
+     return `<select data-time="${i}" aria-label="第 ${i+1} 节开始时间">${opts.sort((a,b)=>a-b).map(n=>option(String(n),clock(n),String(v))).join('')}</select>`
+   }
+   function endPick(slot,j){
+     const end=slot.from+slot.length,opts=[];
+     for(let n=(Math.floor(slot.from/15)+1)*15;n<=slot.from+1440;n+=15)opts.push(n);
+     if(!opts.includes(end))opts.push(end);
+     return '<select data-end="'+j+'" aria-label="第 '+(j+1)+' 节结束时间">'+opts.sort((a,b)=>a-b).map(n=>option(String(n),(n>=1440?'次日 ':'')+clock(n),String(end))).join('')+'</select>'
+   }
+   function editor(r,i){
+     if(opened===i)return `<div class="planEditor">
+      ${r.slots.map((slot,j)=>`<div class="row">${timePick(slot.from,j)}<span>–</span>${endPick(slot,j)}
+       ${r.slots.length>1?`<button type="button" class="icon" data-drop="${j}" aria-label="移除第 ${j+1} 个时段">${ico('close',15)}</button>`:''}</div>`).join('')}
+      <div class="row"><button class="link" data-plan="more">＋ 添加时段</button><span class="push"></span><button data-plan="cancel">取消</button><button class="primary" data-plan="ok">完成</button></div>
+     </div>`;
+     if(copy===i)return `<div class="planEditor"><div class="row">${names.map((name,k)=>k===i?'':`<label class="inline"><input type="checkbox" data-dest="${k}">周${name}</label>`).join('')}</div><div class="row"><span class="subtle">将替换所选日期的时段</span><span class="push"></span><button data-plan="cancel">取消</button><button class="primary" data-plan="copy">确认复制</button></div></div>`;
+     return ''
+   }
+   const moving=()=>typeof input.animate==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const ease='cubic-bezier(.2,.75,.25,1)';
+   function reveal(el){
+     if(el&&moving())el.animate([{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:175,easing:ease})
+   }
+   // Animate between actual heights, including halfway through a previous transition.
+   // The controls and their values change immediately, independently of motion.
+   const heights=new WeakMap();
+   function resize(el,change){
+     if(!moving()){change();return}
+     const h=el.getBoundingClientRect().height;
+     heights.get(el)?.cancel();
+     change();
+     const next=el.getBoundingClientRect().height;
+     if(Math.abs(next-h)<1)return;
+     heights.set(el,el.animate([{height:h+'px',overflow:'clip'},{height:next+'px',overflow:'clip'}],{duration:205,easing:ease}))
+   }
+   function paint(){
+     if(!days)return;
+     // Keep each switch mounted so CSS transitions and keyboard focus survive updates.
+     if(!days.childElementCount)days.innerHTML=rows.map((r,i)=>`<div class="weeklyRow" data-day="${i}">
+       <div class="row dayLine"><button type="button" class="daySwitch" role="switch" aria-checked="${r.enabled}" aria-label="星期${names[i]}排课" data-plan="toggle"></button>
+       <button type="button" class="dayLabel" data-plan="edit"><b>星期${names[i]}</b><span></span></button>
+       <button type="button" class="icon" data-plan="clone" title="复制时段" aria-label="复制星期${names[i]}的时段">${ico('copy',16)}</button>
+       <button type="button" class="icon" data-plan="edit" title="编辑时段" aria-label="编辑星期${names[i]}的时段">${ico('draft',16)}</button></div>
+       <div class="editorSlot" id="editor-day-${i}"></div></div>`).join('');
+     rows.forEach((r,i)=>{
+       const row=days.children[i],toggle=row.querySelector('.daySwitch'),hint=row.querySelector('.dayLabel span');
+       toggle.setAttribute('aria-checked',String(r.enabled));
+       for(const button of row.querySelectorAll('.dayLine [data-plan]:not(.daySwitch)')){
+         button.disabled=!r.enabled;
+         button.setAttribute('aria-controls','editor-day-'+i);
+         button.setAttribute('aria-expanded',String((button.dataset.plan==='clone'?copy:opened)===i))
+       }
+       const text=r.enabled?r.slots.map(label).join('　'):'未安排';
+       if(hint.textContent!==text){
+         if(hint.textContent)reveal(hint);
+         hint.textContent=text
+       }
+       const slot=row.querySelector('.editorSlot');
+       const kind=opened===i?'times':copy===i?'copy':'';
+       if(!kind&&!slot.childElementCount)return;
+       if(kind==='copy'&&slot.dataset.kind===kind)return;
+       const previous=slot.dataset.kind,oldCount=slot.querySelectorAll('[data-time]').length;
+       const focused=slot.contains(root.activeElement);
+       resize(slot,()=>{slot.innerHTML=editor(r,i);slot.dataset.kind=kind});
+       if(kind&&kind!==previous)reveal(slot.firstElementChild);
+       else if(kind==='times'&&r.slots.length>oldCount)reveal(slot.querySelectorAll('[data-time]')[oldCount]?.parentElement);
+       if(focused){
+         const next=slot.querySelector('[data-plan="more"]')||row.querySelector('[data-plan="edit"]:enabled')||toggle;
+         next.focus({preventScroll:true})
+       }
+     })
+   }
+   function close(undo=false){
+     if(undo&&opened>=0&&cache)rows[opened].slots=cache;
+     cache=null;opened=copy=-1
+   }
+   function expand(i){
+     opened=i;cache=rows[i].slots.map(s=>({...s}))
+   }
+   function handle(b){
+     const i=+b.closest('[data-day]').dataset.day,r=rows[i],k=b.dataset.plan;
+     touched=true;
+     if(b.dataset.drop!=null)r.slots.splice(+b.dataset.drop,1);
+     else if(k==='toggle'){close();r.enabled=!r.enabled;if(r.enabled)expand(i)}
+     else if(k==='edit'){const was=opened;close();if(was!==i)expand(i)}
+     else if(k==='clone'){const was=copy;close();if(was!==i)copy=i}
+     else if(k==='more'){
+       const last=r.slots.at(-1),from=last.from+last.length;
+       if(from>=1440)fail('本日已到午夜，请调整开始时间或选择下一天');
+       r.slots.push({from,length:duration()})
+     }else if(k==='copy'){
+       const dest=$$('#weekday-rows [data-dest]:checked');
+       if(!dest.length)fail('请选择要复制到的星期');
+       for(const d of dest)rows[+d.dataset.dest]={enabled:true,slots:r.slots.map(s=>({...s}))};
+       close()
+     }else close(k==='cancel');
+     paint();preview()
+   }
+   days?.addEventListener('click',ev=>{
+     const b=ev.target.closest('button');if(!b||b.disabled)return;
+     try{handle(b)}catch(err){toast(err.message,true)}
+   });
+   days?.addEventListener('change',ev=>{
+     const b=ev.target;
+     if(b.dataset.time==null&&b.dataset.end==null)return;
+     const i=+(b.dataset.time??b.dataset.end),slot=rows[opened].slots[i];
+     if(b.dataset.end!=null)slot.length=+b.value-slot.from;
+     else{slot.from=+b.value;b.parentElement.querySelector('[data-end]').outerHTML=endPick(slot,i)}
+     b.closest('[data-day]').querySelector('.dayLabel span').textContent=rows[opened].slots.map(label).join('　');preview()
+   });
+   function updateDuration(){
+     if(input.value&&input.validity.valid){
+       for(const r of rows)for(const slot of r.slots)slot.length=+input.value;
+       if(cache)for(const slot of cache)slot.length=+input.value;
+       paint()
+     }
+     preview()
+   }
+   input.addEventListener('input',updateDuration);
+   for(const b of $$('#booking [data-duration]'))b.addEventListener('click',()=>{
+     for(const x of $$('#booking [data-duration]'))x.setAttribute('aria-pressed',String(b===x));
+     $('#custom-duration').hidden=!!+b.dataset.duration;
+     if(+b.dataset.duration)input.value=b.dataset.duration;else{input.focus();input.select()}
+     updateDuration()
+   });
+   function setMode(){
+     const once=mode()==='once';
+     $('#single-time').hidden=!once;
+     if(e)return;
+     $('#plan-dates').hidden=once;$('#weekly-plan').hidden=once;
+     $('#plan-count').hidden=mode()!=='weeks';$('#plan-until').hidden=mode()!=='range';
+     if(!once)zone.value=LessonTime.draftZone($('#zone-input'));
+     if(once&&start.value){
+       const first=rows.find(r=>r.enabled)?.slots[0];
+       const candidates=ZonedClock.candidates(start.value+' '+clock(first?.from??base),zone.value);
+       if(candidates.length===1)LessonTime.setDraft($('#zone-input'),candidates[0])
+     }
+     preview()
+   }
+   function updateMode(){
+     const before=$('#weekly-plan').hidden;
+     resize($('.planScenes'),setMode);
+     if(mode()==='once')reveal($('#single-time'));
+     else{
+       reveal($('#plan-dates'));
+       if(before)reveal($('#weekly-plan'))
+     }
+   }
+   for(const b of $$('#booking input[name="plan-mode"]'))b.addEventListener('change',updateMode);
+   start?.addEventListener('input',()=>{
+     if(!touched&&start.value){
+       const n=weekday(dateValue(start.value));rows.forEach((r,i)=>r.enabled=i===n);paint()
+     }
+   });
+   zone?.addEventListener('change',()=>{LessonTime.switchDraft($('#zone-input'),zone.value);LessonTime.formChoice(zone.value);preview()});
+   LessonTime.draft($('#booking'),initial,null,preview);
+   paint();
+   function plan(){
+     const length=duration();
+     if(mode()==='once')return [{start:LessonTime.draftValue($('#zone-input')),minutes:length,zone:LessonTime.draftZone($('#zone-input'))}];
+     const first=dateValue(start.value),last=mode()==='range'?dateValue($('#plan-to').value):first+(+$('#book-weeks').value*7-1)*day;
+     $('#plan-end').textContent=mode()==='weeks'&&Number.isFinite(last)?'至 '+iso(last):'';
+     if(!Number.isFinite(first)||!Number.isFinite(last)||last<first||last-first>=366*day)fail('请核对起止日期，范围最多 366 天');
+     const slots=[];
+     for(let d=first;d<=last;d+=day){
+       const i=weekday(d),row=rows[i];
+       if(!row.enabled)continue;
+       for(const [j,r] of row.slots.entries()){
+         const when=iso(d)+' '+clock(r.from),candidates=ZonedClock.candidates(when,zone.value);
+         if(candidates.length!==1)fail(when+' 遇到夏令时切换，请调整时间');
+         slots.push({start:candidates[0],minutes:r.length,zone:zone.value,group:i+'-'+j});
+         if(slots.length>500)fail('一次最多安排 500 节，请缩短日期范围')
+       }
+     }
+     if(!slots.length)fail('请在日期范围内至少开启一个上课时段');
+     slots.sort((a,b)=>a.start-b.start);
+     for(let i=1;i<slots.length;i++)if(slots[i].start<slots[i-1].start+slots[i-1].minutes*60000)fail('预约时段重叠，请核对 '+ZonedClock.format(slots[i].start,zone.value));
+     return slots
+   }
+   return {plan,copyPending:()=>copy>=0&&mode()!=='once'}
+ }
+ return {fields,attach}
+})();
+
+// All edits are local. A manual event has an immutable key and never belongs to a feed.
+const Booking=(()=>{
+ const manual=e=>e?.source==='manual';
+ const active=e=>!e.cancelled&&!e.skipped&&!e.missing;
+ const end=e=>e.start+60000*e.minutes;
+ const range=e=>displayTime(e.start)+' – '+displayTime(end(e)).slice(displayTime(e.start).slice(0,10)===displayTime(end(e)).slice(0,10)?11:0);
+ const conflictLabel=e=>agendaNames[agendaTab(e)]+' · '+range(e)+' '+(e.name||e.title);
+ const sameName=(a,b)=>Enrollment.canonical(a).normalize('NFKC').toLowerCase().replace(/\s/g,'')===Enrollment.canonical(b).normalize('NFKC').toLowerCase().replace(/\s/g,'');
+ const locked=(s,e)=>s.history.some(r=>sameSlot(r,e))||s.drafts.some(d=>(d.eventKey===e.key||sameSlot(d,e))&&(d.status==='done'||isUnknown(d)||d.trashFrom==='unknown'));
+ function initial(date){
+   const now=Date.now(),today=displayTime(now).slice(0,10);
+   if(!date)date=tab==='calendar'&&agendaViews.calendar.month!==today.slice(0,7)?agendaViews.calendar.month+'-01':today;
+   if(date===today)return (Math.floor(now/1800000)+1)*1800000;
+   return ZonedClock.candidates(date+' 10:00',displayZone)[0]
+ }
+ function following(e){
+   return state.events.filter(r=>manual(r)&&r.series===e.series&&r.ordinal>=e.ordinal&&active(r)).sort((a,b)=>a.ordinal-b.ordinal)
+ }
+ function scope(e){
+   return e?.series&&active(e)&&following(e).length>1?'<label class="fullrow">调整范围<select id="book-scope"><option value="one">仅这节课</option><option value="future">这节及之后的固定课（'+following(e).length+' 节）</option></select></label>':''
+ }
+ function weekly(ms,zone,n){
+   if(!n)return ms;
+   const wall=ZonedClock.format(ms,zone);
+   const target=bj(fromBJ(wall)+7*day*n);
+   const matches=ZonedClock.candidates(target,zone);
+   if(matches.length!==1)fail(target+' 碰到夏令时切换，请另选时间或分开预约');
+   return matches[0]
+ }
+ function edit({date='',name='',key=''}={}){
+   load();Enrollment.load();
+   const e=key?eventBy(key):null;
+   if(key&&(!manual(e)||!active(e)||locked(state,e)))fail('这条预约已经处理或取消，请刷新日历');
+   const current=e?.name||name;
+   const first=e?.start??initial(date);
+   const last=state.history.find(r=>current&&sameName(r.name,current));
+   const course=e?.course??(courses.includes(last?.course)?last.course:'');
+   pop(e?'编辑手动预约':'手动约课',`<div class="hint">${esc(owner)}老师 · 提前 24 小时预填草稿，审核后才会提交。</div>
+    <div id="booking">
+     <div class="formgrid bookingWho">
+      ${BookingStudent.fields()}
+      ${BookingCourse.fields(course)}
+     </div>
+     ${Schedule.fields(e,first)}
+     <details class="bookingNote" ${e?.note?'open':''}><summary>教师备注（选填）</summary><textarea id="book-note" aria-label="教师备注" maxlength="1000" placeholder="仅自己可见，不会写入通知或手机日历">${esc(e?.note||'')}</textarea></details>
+    </div>
+    <div class="row bottom bookingBottom"><div aria-live="polite" id="book-preview"></div>${action('close','取消')}${action('save-booking',e?'保存修改':'保存预约','','primary')}</div>`,'booking');
+   $('#booking').closest('.box').classList.add('bookingBox');
+   editing={key,version:e?.version,teacher:owner,tail:e?.series?JSON.stringify(following(e).map(r=>[r.key,r.version])):''};
+   const preview=()=>{
+     const val=$('#book-name').value.trim();
+     $('#booking-class').textContent=val?Enrollment.group(val):'';
+     const out=$('#book-preview');
+     try{
+       const plan=editing.schedule.plan(),one=plan[0],last=plan.at(-1);
+       if(!e)for(const part of plan){
+         const conflict=overlap(state,part);
+         if(conflict)fail('时间冲突 · '+conflictLabel(conflict))
+       }
+       const count=e&&$('#book-scope')?.value==='future'?following(e).length:plan.length;
+       out.textContent=count+' 节 · '+(plan.every(s=>s.minutes===one.minutes)?'每节 '+elapsed(one.minutes):'共 '+elapsed(sumMinutes(plan)))+' · '+zoneName(one.zone)+' '+ZonedClock.format(one.start,one.zone)+(plan.length>1?' 起，至 '+ZonedClock.format(last.start,last.zone).slice(0,10):'');
+       out.classList.remove('warn')
+     }catch(err){out.textContent=err.message;out.classList.add('warn')}
+   };
+   editing.schedule=Schedule.attach(e,first,preview);
+   const setCourse=BookingCourse.attach();
+   editing.studentValue=BookingStudent.attach(current,e?.student||'',n=>{
+     const r=state.history.find(item=>sameName(item.name,n));
+     if(!e)setCourse(r?.course||'')
+   });
+   $('#booking').addEventListener('input',preview);
+   $('#booking').addEventListener('change',preview);
+   preview()
+ }
+ function overlap(s,e){
+   return s.events.find(r=>r.key!==e.key&&active(r)&&r.start<end(e)&&end(r)>e.start)
+ }
+ function persist(key,version,changes,plan=null){
+   const future=$('#book-scope')?.value==='future';
+   const saved=transaction(s=>{
+     const first=key?eventBy(key):null;
+     if(key&&(!manual(first)||first.version!==version||locked(s,first)))fail('预约已变化或已登记，请重新打开');
+     const prior=first?(future?following(first):[first]):Array(plan.length).fill(null);
+     if(future&&JSON.stringify(prior.map(r=>[r.key,r.version]))!==editing.tail)fail('固定课已有改动，请重新打开');
+     const series=new Map(),groups=plan?groupsOf(plan,r=>r.group):null;
+     const events=prior.map((old,i)=>{
+       if(old&&locked(s,old))fail(displayTime(old.start)+' 已登记或需核实，请只改未登记的课');
+       const event={...old,...changes,key:old?.key||'manual:'+uuid(),source:'manual',updated:Date.now(),version:uuid(),sequence:(old?.sequence??-1)+1};
+       if(plan){
+         const slot=plan[old?0:i];
+         event.zone=slot.zone;event.minutes=slot.minutes;
+         event.start=old?weekly(slot.start,slot.zone,(old.ordinal-first.ordinal)||0):slot.start;
+         if(!old&&groups.get(slot.group).length>1){
+           if(!series.has(slot.group))series.set(slot.group,uuid());
+           event.series=series.get(slot.group);
+           event.ordinal=groups.get(slot.group).indexOf(slot)
+         }
+         if(event.start<946684800000||event.start>4102444800000)fail('预约时间超出范围')
+       }
+       event.title=event.course||'一对一辅导';
+       return event
+     });
+     const unaffected={events:s.events.filter(r=>!prior.includes(r))};
+     for(const event of events){
+       if(active(event)){
+         const conflict=overlap(unaffected,event);
+         if(conflict)fail('时间冲突 · '+conflictLabel(conflict)+'，本次修改均未保存');
+         if(s.history.some(r=>sameSlot(r,event)))fail('这节课已经登记');
+         if(s.drafts.some(d=>d.eventKey!==event.key&&sameSlot(d,event)))fail('已有同名同时间的草稿或登记记录，请先核对草稿箱')
+       }
+       unaffected.events.push(event)
+     }
+     for(const event of events){
+       const old=eventBy(event.key);
+       if(!old)continue;
+       for(const d of s.drafts){
+         if(d.eventKey!==event.key||!['draft','trash'].includes(d.status))continue;
+         delete d.approved;
+         d.issue=event.cancelled?'手动预约已取消':'手动预约已调整，请核对时间、学生和课程';
+         d.updated=Math.max(Date.now(),(d.updated||0)+1)
+       }
+     }
+     s.events=unaffected.events.sort((a,b)=>a.start-b.start||a.key.localeCompare(b.key));
+     Approval.prefill(s);
+     s.phoneRevision=Math.max(Date.now(),(s.phoneRevision||0)+1);
+     return events
+   });
+   const first=saved[0];
+   agendaViews.calendar.month=monthOf(first.start);tab='calendar';
+   closePopup();render();eventPop(first.key);
+   toast((first.cancelled?'已取消 ':key?'已更新 ':'已预约 ')+saved.length+' 节课');
+   Phone.tick(true)
+ }
+ function saveBooking(){
+   if(popup!=='booking'||editing?.teacher!==owner)fail('请重新打开预约');
+   if(editing.schedule.copyPending())fail('请先确认复制时段或取消复制');
+   const {raw,student}=editing.studentValue(),plan=editing.schedule.plan();
+   const name=student?raw:Enrollment.students().find(n=>sameName(n,raw))||Enrollment.canonical(raw);
+   persist(editing.key,editing.version,{name,student,course:$('#book-course').value,note:$('#book-note').value.trim()},plan)
+ }
+ function details(e,d,status){
+   const mutable=!locked(state,e),cancelled=e.cancelled;
+   pop(e.name+' · '+e.title,`<p class="hint">老师手动预约 · ${e.student?esc(e.student)+' · ':''}${e.series?'固定课第 '+(e.ordinal+1)+' 节 · ':''}${esc(Enrollment.group(e.name))} · ${esc(status)}</p>
+    <div class="bookPreview">${zoneName(displayZone)} ${range(e)} · ${elapsed(e.minutes)}</div>
+    ${e.note?`<div class="detailNote"><b>教师备注</b><p>${esc(e.note)}</p></div>`:''}
+    ${d?.issue?`<p class="hint warn">${esc(d.issue)}</p>`:''}
+    <div class="row">${!cancelled?action('copy-booking',ico('copy')+'复制约课通知',e.key)+action('proton','导出至 Proton',e.key):''}</div>
+    ${mutable&&e.series&&active(e)?scope(e).replace("调整范围","取消范围"):""}
+    <div class="row bottom">
+    ${mutable?cancelled?action('restore-booking','恢复预约',e.key):action('cancel-booking','取消预约',e.key,'link bad')+action('change-booking','编辑 / 改期',e.key):''}
+    <span class="push"></span>${action('close','关闭')}
+    ${d?.status==='trash'?action('trash-restore','恢复草稿',d.id):d?action('edit','查看草稿',d.id):mutable&&!cancelled?action('make','创建上课草稿',e.key,'primary'):''}</div>`,'booking-info');
+   editing={key:e.key,version:e.version,teacher:owner,tail:e.series?JSON.stringify(following(e).map(r=>[r.key,r.version])):''}
+ }
+ async function actions(k,v){
+   if(k==='add-booking')return edit({date:v});
+   if(k==='book-student')return edit({name:v});
+   if(k==='save-booking')return saveBooking();
+   const e=eventBy(v);
+   if(!manual(e)||popup!=='booking-info'||editing?.key!==v||editing.teacher!==owner)fail('请重新打开预约');
+   if(k==='change-booking')return edit({key:v});
+   if(k==='cancel-booking'||k==='restore-booking')return persist(v,editing.version,{cancelled:k==='cancel-booking'});
+   if(k==='copy-booking'){
+     const msg=e.name+'同学，你好！已为你预约'+e.title+'，上课时间为'+zoneName(displayZone)+' '+range(e)+'，共 '+e.minutes+' 分钟。请确认时间，谢谢！';
+     try{await navigator.clipboard.writeText(msg);toast('已复制通知，请自行发送给学生')}
+     catch{pop('复制约课通知',`<textarea class="copyNotice" readonly>${esc(msg)}</textarea><p class="hint">按 Ctrl + C 复制。</p>`);$('.copyNotice').select()}
+   }
+ }
+ return {manual,active,details,actions,scope}
+})();
+
+// RFC 5545. UTC instants avoid ambiguous local times; fold by UTF-8 octets.
+const Proton=(()=>{
+ const stamp=ms=>new Date(ms).toISOString().slice(0,19).replace(/[-:]/g,'')+'Z';
+ const escape=s=>String(s).replace(/\\/g,'\\\\').replace(/\r\n?|\n/g,'\\n').replace(/[,;]/g,'\\$&').replace(/[\u0000-\u001f\u007f]/g,' ');
+ function fold(line){
+   let size=0,text='';
+   for(const ch of line){
+     const code=ch.codePointAt(0),bytes=code<128?1:code<2048?2:code<65536?3:4;
+     if(size+bytes>75){text+='\r\n ';size=1}
+     text+=ch;size+=bytes
+   }
+   return text
+ }
+ function encode(events,names=true){
+   const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Maxs Lessons//Manual Bookings//ZH','CALSCALE:GREGORIAN','X-WR-CALNAME:课录 · 手动约课'];
+   for(const e of events){
+     if(!Booking.manual(e)||!Booking.active(e))continue;
+     const modified=stamp(e.updated||e.start);
+     lines.push('BEGIN:VEVENT','UID:'+escape(e.key.slice(7))+'@lessons.local','DTSTAMP:'+modified,'LAST-MODIFIED:'+modified,
+       'SEQUENCE:'+(e.sequence||0),'DTSTART:'+stamp(e.start),'DTEND:'+stamp(e.start+e.minutes*60000),
+       'SUMMARY:'+escape(names?e.name+' · '+e.title:'一对一课程'),'STATUS:CONFIRMED','TRANSP:OPAQUE','END:VEVENT')
+   }
+   return lines.map(fold).join('\r\n')+'\r\nEND:VCALENDAR\r\n'
+ }
+ const selected=(scope,key)=>state.events.filter(e=>Booking.manual(e)&&Booking.active(e)&&
+   (key?e.key===key:scope==='all'||(scope==='future'?e.start+e.minutes*60000>Date.now():monthOf(e.start)===agendaViews.calendar.month)));
+ function dialog(key){
+   load();
+   const scope=key?'single':'month';
+   const choices=key?[['single','当前预约']]:[['month',agendaViews.calendar.month+' 当月'],['future','现在起的预约'],['all','全部手动预约']];
+   pop('导出至 Proton 日历',`<p class="hint">仅导出有效的手动预约，不含 Google、导入的日程和教师备注。</p>
+    <div class="formgrid"><label>导出范围<select id="ics-scope">${choices.map(([k,t])=>option(k,t+' · '+selected(k,key).length+' 节',scope)).join('')}</select></label>
+    <label>事件标题<select id="ics-details">${option('named','学生姓名 · 课程','named')}${option('private','仅显示「一对一课程」','named')}</select></label></div>
+    <p class="bookPreview">下载后打开 Proton Calendar 网页版，在「设置 → 所有设置 → 导入/导出」选择从 ICS 导入，再选目标日历。</p>
+    <p class="hint">文件是一次性快照。改期或取消后，请在 Proton 中同步调整，避免重复导入。</p>
+    <div class="row bottom">${action('close','关闭')}<a class="protonLink" target="_blank" rel="noopener noreferrer" href="https://calendar.proton.me/">打开 Proton 日历 ↗</a><span class="push"></span>${action('ics-download',ico('download')+'下载 ICS',key,'primary')}</div>`,'proton');
+   if(!key&&!selected('month','').length)$('#ics-scope').value=selected('future','').length?'future':'all'
+ }
+ function download(key){
+   if(popup!=='proton')return;
+   load();
+   const scope=$('#ics-scope').value,rs=selected(scope,key);
+   if(!rs.length)fail('此范围没有可导出的手动预约');
+   downloadText(encode(rs,$('#ics-details').value==='named'),'课录-手动约课-'+(scope==='month'?agendaViews.calendar.month:scope==='single'?displayTime(rs[0].start).slice(0,10):scope)+'.ics','text/calendar');
+   toast('已生成 '+rs.length+' 节预约的 ICS 文件，请在 Proton 中导入')
+ }
+ return {dialog,download,encode}
+})();
+
+// Credentials are provisioned only in the teacher's private userscript storage.
+const phoneProvision=null;
+const Phone=(()=>{
+ const base='https://zejnnlgdqrfzwesfewwb.supabase.co/functions/v1/lesson-feed/';
+ let busy=false,next=0,delay=5000,who='',message='';
+ function config(){
+   if(!owner)return;
+   const key=namespace('phone');
+   let raw=GM_getValue(key,'');
+   if(!raw&&phoneProvision?.teacher===owner){
+     raw=JSON.stringify(phoneProvision);GM_setValue(key,raw)
+   }
+   if(raw){
+     const c=JSON.parse(raw);
+     if(c.teacher===owner&&c.read.startsWith(base)&&/^[a-f0-9]{64}$/.test(c.write))return c
+   }
+ }
+ function set(text){
+   message=text;
+   for(const x of $$('[data-phone-status]'))x.textContent=text
+ }
+ async function tick(force=false){
+   if(!owner||busy||(!force&&who===owner&&Date.now()<next))return;
+   if(who!==owner){who=owner;message='';delay=5000}
+   next=Date.now()+30000;
+   const c=config();if(!c)return;
+   const key=namespace('phoneAck'),s=JSON.parse(GM_getValue(namespace('workspace'),'')||'{}');
+   const revision=s.phoneRevision||1000000000001;
+   const items=(s.events||[]).filter(e=>Booking.manual(e)&&Booking.active(e)).map(e=>({
+     id:e.key.slice(7),start:e.start,minutes:e.minutes,updated:e.updated,seq:e.sequence||0
+   }));
+   const done='已同步到订阅源 · '+items.length+' 节';
+   if(!force&&GM_getValue(key,0)===revision){set(done);return}
+   busy=true;set('正在同步课表…');
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000);
+   try{
+     const r=await fetch(base+'publish',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:ctl.signal,
+       headers:{'Content-Type':'application/json','x-lesson-key':c.write},body:JSON.stringify({revision,items})});
+     if(r.status===409){next=Date.now()+300000;set('订阅源已有更新，已保留较新课表');return}
+     if(!r.ok||await r.text()!=='ok')throw Error();
+     GM_setValue(key,Math.max(GM_getValue(key,0),revision));delay=5000;
+     if(c.teacher===owner)set(done)
+   }catch{
+     next=Date.now()+delay;delay=Math.min(delay*2,300000);
+     if(c.teacher===owner)set('同步失败 · 已保存在本机，将自动重试')
+   }finally{
+     clearTimeout(timer);busy=false;
+     if(c.teacher===owner&&JSON.parse(GM_getValue(namespace('workspace'),'')||'{}').phoneRevision>revision)tick(true)
+   }
+ }
+ function status(){
+   return config()?`<span class="phoneStatus" data-phone-status>${esc(message||'正在检查课表')}</span>`:''
+ }
+ async function handle(k){
+   const c=config();
+   if(k==='phone-open'){
+     pop('手机日历',`${c?`<div class="bookPreview">${status()}<br>手机只显示「一对一课程」和时间，姓名、班型、备注及外部日程不上传。</div>
+       <div class="phoneSetup"><img alt="iPhone 订阅二维码" src="${esc(c.qr)}"><div><b>iPhone</b><p>用相机扫码，在系统日历里确认订阅。</p><b>安卓或 Proton Calendar</b><p>复制链接，在 Proton 日历网页版的「设置 → 所有设置 → 日历 → 其他日历」中通过网址添加，再用同一账号登录手机。</p>
+       ${action('phone-copy',ico('copy')+'复制订阅链接','','primary')}</div></div>
+       <p class="hint">私密链接请勿转发。在电脑上改期或取消后，手机按日历应用的刷新频率更新。Proton 最长可能延迟 16 小时。</p>`:'<p>当前账号未绑定手机订阅，可导出手动预约。</p>'}
+       <div class="row bottom">${action('proton','导出 ICS 文件')}${c?action('phone-sync','立即同步'):''}<span class="push"></span>${action('close','关闭')}</div>`,'phone');
+     if(c)tick()
+   }else if(c&&popup==='phone'){
+     if(k==='phone-sync')return tick(true);
+     if(k==='phone-copy'){
+       try{await navigator.clipboard.writeText(c.read);toast('已复制私密订阅链接')}
+       catch{toast('复制失败，请从本机手机日历助手复制',true)}
+     }
+   }
+ }
+ return {tick,status,action:handle}
+})();
+
+const Approval=(()=>{
+ let next=0,account='';
+ const end=d=>d.start+d.minutes*60000;
+ const linked=d=>Booking.manual(eventBy(d.eventKey));
+ function prefill(s){
+   let added=0;
+   for(const e of s.events){
+     if(Booking.manual(e)&&Booking.active(e)&&e.start<=Date.now()+day&&Sync.make(s,e))added++
+   }
+   return added
+ }
+ function reason(d){
+   const e=eventBy(d.eventKey);
+   if(!linked(d)||!Booking.active(e)||e.name!==d.name||e.student&&e.student!==d.student||e.start!==d.start||e.minutes!==d.minutes||e.course&&e.course!==d.course)return '草稿与预约不一致，请先核对';
+   return blocker(d,Infinity)
+ }
+ function signature(d){
+   const {approved,...fields}=d;
+   return JSON.stringify([fields,eventBy(d.eventKey)?.version])
+ }
+ function valid(d){
+   const a=d.approved;
+   return a&&a.due>=end(d)&&a.due>=Date.now()-1800000&&a.signature===signature(d)&&!reason(d)
+ }
+ const due=d=>valid(d)&&d.approved.due<=Date.now();
+ function controls(d){
+   if(d.status!=='draft'||!linked(d))return '';
+   return d.approved?action('approval-cancel','撤销定时',d.id,'link bad'):action('approval-open','审核提交',d.id,'link')
+ }
+ function status(d){
+   return valid(d)?'已审核 · '+displayTime(d.approved.due)+' 提交':'定时失效，请撤销后重新审核'
+ }
+ function open(d){
+   const why=reason(d);
+   if(why)fail(why+'，请先编辑或试填草稿');
+   const ended=Date.now()>=end(d);
+   pop('审核上课记录',`<p class="bookPreview">${esc(d.teacher)}老师 · ${esc(d.name)}　${esc(d.student||'按姓名匹配学号')}<br>${zoneName(displayZone)} ${displayTime(d.start)} · ${elapsed(d.minutes)}<br>${esc(d.course)} · ${esc(d.progress)}　${esc(d.type)}</p>
+     ${[['本节课内容','content'],['作业','homework'],['完成情况','last'],['下节课安排','next'],['备注','note']].filter(([,k])=>d[k]).map(([title,k])=>`<div class="reviewField"><b>${title}</b><p>${esc(d[k])}</p></div>`).join('')}
+     <div class="formgrid"><label>提交方式<select id="approval-mode">${ended?'<option value="now">立即提交</option>':'<option value="end">下课后自动提交</option>'}<option value="time">指定时间提交</option></select></label>
+     <label id="approval-when" hidden>${zoneName(displayZone)}<input id="approval-at" type="datetime-local" value="${displayTime(Math.max(Date.now(),end(d))+600000).replace(' ','T')}"></label></div>
+     <p class="hint">请核对出勤、进度和反馈。审核后将自动提交至教务系统。请保持新版工作台打开并登录，离开设置页并关闭弹窗。改期、取消或修改草稿后需要重新审核。逾期超过 30 分钟不会补交。</p>
+     <label class="inline"><input id="approval-checked" type="checkbox">已核对本节课记录，同意按所选时间提交</label>
+     <div class="row bottom">${action('edit','返回修改',d.id)}<span class="push"></span>${action('approval-confirm','确认审核并提交',d.id,'primary')}</div>`,'approval');
+   editing={snapshot:JSON.stringify(d),version:eventBy(d.eventKey).version};
+   $('#approval-mode').onchange=()=>$('#approval-when').hidden=$('#approval-mode').value!=='time'
+ }
+ async function handle(k,id){
+   if(k==='approval-open'){load();return open(draftBy(id))}
+   if(k==='approval-cancel'){
+     const old=draftBy(id);
+     transaction(()=>{
+       const d=draftBy(id);
+       if(!d?.approved||d.status!=='draft'||JSON.stringify(old)!==JSON.stringify(d))fail('记录已变化，请刷新');
+       delete d.approved;d.updated=Date.now()
+     });render(true);toast('已撤销定时提交');return
+   }
+   if(k!=='approval-confirm'||popup!=='approval')return;
+   if(!$('#approval-checked').checked)fail('请先勾选确认已核对本节课记录');
+   const mode=$('#approval-mode').value;
+   const q=transaction(()=>{
+     const d=draftBy(id);
+     if(!d||editing.snapshot!==JSON.stringify(d)||editing.version!==eventBy(d.eventKey)?.version||reason(d))fail('记录已变化，请重新审核');
+     let at=mode==='now'?Date.now():end(d);
+     if(mode==='time'){
+       const times=ZonedClock.candidates($('#approval-at').value,displayZone);
+       if(times.length!==1||times[0]<=Date.now())fail('请选择有效的未来时间，避开夏令时切换');
+       at=times[0]
+     }
+     if(at<end(d))fail('提交时间不能早于下课时间');
+     d.updated=Date.now();d.approved={due:at,signature:signature(d)};
+     return {...d}
+   });
+   selection.delete(id);closePopup();render(true);
+   if(due(q))return processBatch([q],true);
+   toast('已审核，将于 '+displayTime(q.approved.due)+' 提交')
+ }
+ async function tick(){
+   if(!owner||task||fetching||popup||!Desk.active()||tab==='settings'||account===owner&&Date.now()<next)return;
+   account=owner;next=Date.now()+15000;
+   if(!state.events.some(Booking.manual))return;
+   load();
+   if(state.events.some(e=>Booking.manual(e)&&Booking.active(e)&&e.start<=Date.now()+day&&!state.drafts.some(d=>Sync.sameLesson(e,d))&&!state.history.some(d=>Sync.sameLesson(e,d)))){
+     if(transaction(prefill))render(true)
+   }
+   const queue=state.drafts.filter(d=>d.status==='draft'&&due(d)).map(d=>({...d}));
+   if(queue.length){
+     await processBatch(queue,true);
+     if(popup==='finished'&&queue.every(q=>draftBy(q.id)?.status==='done')){closePopup();toast('已按审核计划提交 '+queue.length+' 节课')}
+   }
+ }
+ return {controls,status,handle,tick,prefill,due}
+})();
+
 async function synchronize(fileData=null,silent=false){
  if(fetching||task){if(!silent)toast('正在处理其他任务');return}
  load();const who=owner,prefs=state.prefs,url=GM_getValue(namespace('url'),'');
- const file=fileData!==null;
+ const file=fileData!==null,origin=tab;
  if(!file&&!url){if(!silent){tab='settings';render();toast('请先连接 Google 日历，或导入 .ics 文件')}return}
  fetching=true;
  if(!silent)toast('正在读取日历…');
@@ -2703,10 +4124,11 @@ async function synchronize(fileData=null,silent=false){
  const msg=transaction(s=>{
  const stats=Sync.merge(s,events,{from,to,source:file?'file':'google',auto:prefs.auto,now});
  if(!file)s.synced=now;
- s.syncNote=(file?'文件导入':'Google 同步')+' 北京时间 '+bj(now)+' · 匹配 '+events.length+' 条，新增 '+stats.added+' 条，建稿 '+stats.created+' 条'+(stats.conflicts?'，待核对 '+stats.conflicts+' 条':'')+(events.warnings?.length?'。'+events.warnings.join('；'):'');
- return s.syncNote});
- if(!silent&&!popup){tab='calendar';render()}
- else if(!popup&&!$('#app').hidden&&['records','calendar','draft'].includes(tab))render(true);
+ const note=(file?'文件导入':'Google 同步')+' 北京时间 '+bj(now)+' · 匹配 '+events.length+' 条，新增 '+stats.added+' 条，建稿 '+stats.created+' 条'+(stats.conflicts?'，待核对 '+stats.conflicts+' 条':'')+(events.warnings?.length?'。'+events.warnings.join('；'):'');
+ if(file)s.fileNote=note;else s.syncNote=note;
+ return note});
+ if(!silent&&!popup&&origin===tab){tab=file?'imports':'google';render()}
+ else if(!popup&&!$('#app').hidden&&(isAgenda(tab)||['records','draft'].includes(tab)))render(true);
  if(!silent)toast(msg);
  }catch(e){if(!silent)throw e;if(who===owner)transaction(s=>s.syncNote='自动同步失败 · '+e.message)}
  finally{fetching=false}
@@ -2719,35 +4141,94 @@ function eventStatus(e){
  if(d)return [isUnknown(d)?'需查证':d.issue?'待核对':'有草稿','held'];
  return [e.name?'待建稿':'待匹配','']
 }
-function calendarPage(){
- // Compute civil grid labels at a constant offset, even on 23- or 25-hour days.
- const current=agendaMonth,today=displayTime(Date.now()).slice(0,10),start=fromBJ(current+'-01 00:00'),offset=(new Date(start+28800000).getUTCDay()+6)%7;
- const monthly=state.events.filter(e=>monthOf(e.start)===current);
+// Sources share a page and retain independent months and views. Source identifiers on existing events stay unchanged.
+const agendaSources={calendar:'manual',google:'google',imports:'file'};
+const agendaNames={calendar:'手动约课',google:'Google 日历',imports:'导入日历'};
+const isAgenda=id=>Object.hasOwn(agendaSources,id);
+const agendaTab=e=>e.source==='google'?'google':e.source==='file'?'imports':'calendar';
+const agendaTabs=()=>Object.keys(agendaNames).filter(id=>id!=='imports'||state.events.some(e=>e.source==='file')||tab==='imports'||state.fileNote);
+const inAgenda=e=>isAgenda(tab)&&e.source===agendaSources[tab];
+const makeViews=()=>Object.fromEntries(Object.keys(agendaNames).map(id=>[id,{month:monthOf(Date.now()),list:false}]));
+let agendaViews=makeViews();
+function calendarHeading(){
+ const manual=tab==='calendar',google=tab==='google',connected=google&&!!GM_getValue(namespace('url'),'');
+ const googleNote=state.syncNote?.startsWith('文件导入')?'':state.syncNote;
+ const syncTime=state.synced?'上次同步 '+displayTime(state.synced):'尚未同步';
+ const caption=manual?Phone.status()||'手动预约 · 保存在本机':google?
+   (connected?'只读订阅 · '+(googleNote?.includes('失败')?esc(googleNote):syncTime):'未连接 · 可在设置中添加只读订阅'):
+   esc(state.fileNote||(state.syncNote?.startsWith('文件导入')?state.syncNote:'本机导入的日历文件'));
+ const tools=manual?action('phone-open',ico('phone')+'手机日历')+action('add-booking',ico('add')+'新增约课','','primary'):
+   google?(connected?action('tab',ico('settings')+'订阅设置','settings')+action('sync',ico('sync')+'同步 Google 日历','','primary'):action('tab','连接 Google 日历','settings','primary')):
+   action('file',ico('add')+'导入 .ics','','primary');
+ const sources=agendaTabs().map(id=>action("tab",agendaNames[id],id,"",`aria-pressed="${id===tab}"`)).join("");
+ return `<div class="between head agendaHead"><div><div class="row agendaTitle"><h2>我的课表</h2><div class="zone-switch agendaSwitch" role="group" aria-label="课表来源">${sources}</div></div>
+   <div class="agendaCaption">${zoneName(displayZone)}<i></i>${caption}</div></div><div class="row">${tools}</div></div>
+   ${connected&&googleNote&&!googleNote.includes('失败')&&/待核对|。/.test(googleNote)?`<p class="hint warn syncWarning">${esc(googleNote)}</p>`:''}`
+}
+function calendarGrid(current,monthly){
+ const today=displayTime(Date.now()).slice(0,10),start=fromBJ(current+'-01 00:00'),offset=(new Date(start+28800000).getUTCDay()+6)%7;
  const byDay=groupsOf(monthly,e=>displayTime(e.start).slice(0,10));
  const length=Math.ceil((offset+(fromBJ(shift(current,1)+'-01 00:00')-start)/day)/7)*7;
- return `<div class="between head"><div><h2>约课日历</h2><p class="hint">${zoneName(displayZone)} · ${esc(state.syncNote||'从 Google 日历单向读取预约，也可在设置中导入 .ics 文件。')}</p></div><div class="row">${action('sync',ico('sync')+'同步 Google 日历')}${action('make-month','为本月约课建稿','','primary')}</div></div>
- <div class="between filters"><div class="row">${action('prev',ico('left'),'','icon','aria-label="上月"')}<h3>${current.slice(0,4)} 年 ${+current.slice(5)} 月</h3>${action('next',ico('right'),'','icon','aria-label="下月"')}${action('today','本月')}</div><div class="row subtle"><span>待建稿</span><span class="warn">有草稿</span><span class="good">已登记</span><span>划线为已跳过或取消</span></div></div>
- <div class="grid-scroll"><div class="calendarGrid">${[...'一二三四五六日'].map(x=>`<div class="dow">周${x}</div>`).join('')}${Array.from({length},(_,i)=>{
- const date=bj(start+(i-offset)*day).slice(0,10),events=byDay.get(date)||[];
- return `<div class="day ${date.startsWith(current)?'':'off'} ${date===today?'today':''}"><div class="between">${+date.slice(-2)}${action('add-on','＋',date,'link','aria-label="新建 '+date+' 草稿"')}</div>
- ${events.map(e=>{const [status,c]=eventStatus(e);return action('event',displayTime(e.start).slice(-5)+' '+esc(e.name||e.title),e.key,'event '+c,`title="${esc(status+' · '+e.title)}"`)}).join('')}</div>`
- }).join('')}</div></div><p class="hint">点击约课可核对、跳过或生成草稿。点击日期旁的 ＋ 可手动添加。${monthly.length?'':'本月暂无匹配预约。'}</p>`
+ return `<div class="grid-scroll"><div class="calendarGrid">${[...'一二三四五六日'].map((x,i)=>`<div class="dow${i>4?' weekend':''}">周${x}</div>`).join('')}${Array.from({length},(_,i)=>{
+   const date=bj(start+(i-offset)*day).slice(0,10),events=byDay.get(date)||[];
+   const tools=tab==='calendar'?`<div class="row dayTools">${action('add-on',ico('draft',14),date,'link draftDay','title="直接建草稿" aria-label="新建 '+date+' 草稿"')}${action('add-booking',ico('add',15),date,'link bookDay','title="预约课程" aria-label="预约 '+date+' 课程"')}</div>`:'';
+   return `<div data-date="${date}" class="day ${date.startsWith(current)?'':'off'} ${date===today?'today':''} ${i%7>=5?'weekend':''}"><div class="between"><span class="dayNumber">${+date.slice(-2)}</span>${tools}</div>
+   ${events.map(e=>{
+     const [status,c]=eventStatus(e);
+     const text=displayTime(e.start).slice(-5)+' '+esc(e.name||e.title);
+     const detail=Booking.manual(e)?[e.course,e.series?'每周':''].filter(Boolean).join(' · '):'';
+     return action('event',text+(detail?'<small>'+esc(detail)+'</small>':''),e.key,'event '+c+(Booking.manual(e)?' teacherBooking':''),`title="${esc([e.name,e.title,status,elapsed(e.minutes)].filter(Boolean).join(' · '))}"`)
+   }).join('')}</div>`
+ }).join('')}</div></div>`
+}
+function calendarList(monthly){
+ if(!monthly.length)return empty(tab==='calendar'?'这个月还没排课':'当月暂无日程',tab==='calendar'?action('add-booking','预约第一节课','','link'):'');
+ return `<div class="agendaList">${monthly.map(e=>{
+   const [status,c]=eventStatus(e),date=displayTime(e.start),end=displayTime(e.start+e.minutes*60000);
+   const dayName='周'+'日一二三四五六'[new Date(date.slice(0,10)+'T00:00Z').getUTCDay()];
+   return action('event',`<span>${date.slice(5,10).replace('-','/')}　${dayName}</span><time>${date.slice(-5)} – ${date.slice(0,10)===end.slice(0,10)?'':'次日 ' }${end.slice(-5)}</time>
+   <b>${esc(e.name||'待匹配学生')}</b><span>${esc(e.course||e.title)}${e.series?' · 每周':''}</span><span class="agendaState">${status}</span>${ico('right',15)}`,e.key,'agendaItem '+c)
+ }).join('')}</div>`
+}
+function calendarPage(){
+ const {month:current,list}=agendaViews[tab];
+ const monthly=state.events.filter(e=>inAgenda(e)&&monthOf(e.start)===current).sort((a,b)=>a.start-b.start);
+ const active=monthly.filter(Booking.active);
+ const tally=active.length+' 节'+(active.length?' · '+elapsed(sumMinutes(active)):'');
+ const modes=[['grid','calendar','月历'],['list','agendaList','列表']].map(([v,icon,title])=>{
+   const chosen=list===(v==='list');
+   return action('agenda-mode',ico(icon,15)+title,v,chosen?'sel':'',`aria-pressed="${chosen}"`)
+ }).join('');
+ return `${calendarHeading()}<div class="agendaPanel">
+ <div class="between filters agendaToolbar"><div class="row monthNav">${action('prev',ico('left'),'','icon','aria-label="上月"')}<h3>${current.slice(0,4)} 年 ${+current.slice(5)} 月</h3>${action('next',ico('right'),'','icon','aria-label="下月"')}${action('today','本月')}<span class="agendaTotal">${tally}</span></div>
+ <div class="row agendaTools">${active.length?action('make-month',ico('draft',15)+'本月建稿','','link',`title="仅为${agendaNames[tab]}当月课程建稿"`):''}<div class="modes">${modes}</div></div></div>
+ ${list?calendarList(monthly):calendarGrid(current,monthly)}
+ <div class="between agendaFoot"><span>${tab==='calendar'?'单次或每周固定课，点击预约可改期或取消。':tab==='google'?'在 Google 日历中调整时间，点击日程可建稿或跳过。':'仅显示从文件导入的日程。'}</span>
+ ${list?'':'<div class="row keyDots"><span>待建稿</span><span class="warn">有草稿</span><span class="good">已登记</span><s>已跳过或取消</s></div>'}</div></div>`
 }
 function eventPop(key){
  const e=eventBy(key);if(!e)fail('预约已变更，请刷新工作台');
  const d=state.drafts.find(x=>x.eventKey===key||sameSlot(e,x));
  const [status,c]=eventStatus(e);
+ if(Booking.manual(e))return Booking.details(e,d,status);
  pop(e.name||'待匹配学生',`<p class="hint">${esc(e.title)}</p><h3>${displayTime(e.start)} · ${elapsed(e.minutes)} · ${status}</h3><p class="hint">${zoneName(displayZone)} · ${e.source==='google'?'Google 日历':'本地日历文件'}</p>
  <div class="bottom row">${d?.status==='trash'?action('trash-restore','从回收站恢复',d.id):d?action('edit','查看草稿',d.id):c===''?action('make','创建并编辑',key,'primary'):''}
  ${!e.cancelled&&!e.missing&&c!=='sent'?action('skip',e.skipped?'恢复约课':'未上课，跳过',key):''}</div>`)
 }
 function calendarAction(k,v){
- if(['prev','next','today'].includes(k)){agendaMonth=k==='today'?monthOf(Date.now()):shift(agendaMonth,k==='prev'?-1:1);render()}
+ if(k==='agenda-jump'){
+   load();const first=eventBy(v);tab=first?agendaTab(first):'calendar';
+   agendaViews[tab].month=monthOf(first?.start??Date.now());render();return
+ }
+ if(k==='agenda-mode'&&isAgenda(tab)){agendaViews[tab].list=v==='list';render(true)}
+ if(['prev','next','today'].includes(k)&&isAgenda(tab)){
+   const view=agendaViews[tab];view.month=k==='today'?monthOf(Date.now()):shift(view.month,k==='prev'?-1:1);render()
+ }
  if(k==='event')eventPop(v);
  if(k==='make'){const d=transaction(s=>Sync.make(s,eventBy(v)));closePopup();if(!d)fail('已经登记或创建过草稿');render();editDraft(d)}
  if(k==='skip'){transaction(s=>{const e=eventBy(v);e.skipped=!e.skipped;for(const d of s.drafts)if(d.status==='draft'&&(d.eventKey===v||sameSlot(e,d))){if(e.skipped&&!d.issue)d.issue='预约已跳过';else if(!e.skipped&&d.issue==='预约已跳过')d.issue='';d.updated=Date.now()}});closePopup();render()}
  if(k==='make-month'){
- let n=0;transaction(s=>{for(const e of s.events)if(e.name&&monthOf(e.start)===agendaMonth&&Sync.make(s,e))n++});render();toast('新增 '+n+' 份草稿，已跳过重复、姓名缺失或取消项')
+ let n=0;transaction(s=>{for(const e of s.events)if(inAgenda(e)&&e.name&&monthOf(e.start)===agendaViews[tab].month&&Sync.make(s,e))n++});render();toast('新增 '+n+' 份草稿，已跳过重复、姓名缺失或取消项')
  }
 }
 
@@ -2755,31 +4236,43 @@ const courses=['项目一','项目二','项目三','项目四','单项目','基�
 const progressList=['10%','20%','30%','40%','50%','60%','70%','80%','90%','100%','N/A'];
 const draftRows=()=>state.drafts.filter(d=>bucket==='unknown'?isUnknown(d):d.status===bucket).sort((a,b)=>b.start-a.start);
 const canTrash=d=>!!d&&d.teacher===owner&&['draft','unknown'].includes(d.status);
-function rowActions(d){
+function rowActions(d,blocked){
  const view=action('edit',d.status==='draft'?'编辑':'查看',d.id,'link');
  if(d.status==='trash')return view+action('trash-restore','恢复',d.id,'link');
  const card=action('draft-img','打卡图',d.id,'link')+action('draft-quick',ico('copy'),d.id,'icon','title="复制并保存打卡图" aria-label="复制并保存打卡图"');
- const trial=d.status==='draft'?action('trial',blocker(d)==='待选学号'?'选择学号':'试填',d.id,'link'):'';
+ const trial=d.status==='draft'?action('trial',blocked==='待选学号'?'选择学号':'试填',d.id,'link'):'';
  const other=isUnknown(d)?action('release','核实状态',d.id,'link'):action('duplicate','复制新建',d.id,'link');
- return view+card+trial+other+(canTrash(d)?action('remove','删除',d.id,'link bad','title="移入本机回收站"'):'')
+ return view+Approval.controls(d)+card+trial+other+(canTrash(d)?action('remove','删除',d.id,'link bad','title="移入本机回收站"'):'')
 }
 function draftsPage(){
  const rows=draftRows();const inDraft=bucket==='draft';
  const tabs=[['draft','草稿'],['unknown','需查证'],['done','已提交'],['trash','回收站']];
- selection=new Set(rows.filter(r=>selection.has(r.id)&&!blocker(r)).map(r=>r.id));
- return `<div class="between head"><div><h2>草稿箱</h2><p class="hint">${zoneName(displayZone)} · 本机保存 · 仅提交你明确勾选并确认的记录</p></div><div class="row">
+ const info=new Map();
+ for(const d of rows){
+   const b=blocker(d),inTrash=d.status==='trash';
+   const status=inTrash?(d.trashFrom==='unknown'?'原为需查证':'原为草稿'):
+     inDraft?(d.approved?Approval.status(d):b||'可提交'):isUnknown(d)?'需查证':'已提交';
+   info.set(d,{b,status,inTrash})
+ }
+ // A display sort must not reorder the existing selection or the review queue.
+ selection=new Set(rows.filter(r=>selection.has(r.id)&&!info.get(r).b).map(r=>r.id));
+ DraftColumns.orderLessons(rows,d=>info.get(d).status);
+
+ return `<div class="between head"><div><h2>草稿箱</h2><p class="hint">${zoneName(displayZone)} · 本机保存 · 手动预约提前 24 小时预填 · 仅提交已审核确认的记录</p></div><div class="row">
  ${Portal.ready()?action('capture','从当前表单存稿'):''}${action('new',ico('add')+'新建草稿','','primary')}</div></div>
- <div class="between"><div class="modes">${tabs.map(([k,n])=>action('bucket',n+' '+state.drafts.filter(d=>k==='unknown'?isUnknown(d):d.status===k).length,k,bucket===k?'sel':'')).join('')}</div>
- <div class="row">${inDraft&&rows.length?action('select-ready','勾选可提交项')+action('batch','批量提交（'+selection.size+'）','','primary',selection.size?'':'disabled'):''}${bucket==='unknown'?action('scan','同步全部记录并核对','','primary'):''}</div></div>
- ${rows.length?`<section class="grid-scroll"><table><thead><tr><th></th><th>学生与课程</th><th>${zoneName(displayZone)}</th><th>上课内容</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows.map(d=>{
- const b=blocker(d),inTrash=d.status==='trash';
- const stateText=inTrash?(d.trashFrom==='unknown'?'原为需查证':'原为草稿'):inDraft?b||'可提交':isUnknown(d)?'需查证':'已提交';
- return `<tr><td>${inDraft?`<input type="checkbox" data-check="${d.id}" aria-label="选择 ${esc(d.name)}" ${selection.has(d.id)?'checked':''} ${b?'disabled':''}>`:''}</td>
- <td>${tableCellInfo(d)}</td><td>${displayTime(d.start)}<span class="sub">${elapsed(d.minutes)}</span></td>
+ <div class="draftList"><div class="between"><div class="modes">${tabs.map(([k,n])=>action('bucket',n+' '+state.drafts.filter(d=>k==='unknown'?isUnknown(d):d.status===k).length,k,bucket===k?'sel':'')).join('')}</div>
+ <div class="row draftTools">${rows.length?DraftColumns.tools():''}${inDraft&&rows.length?action('select-ready','勾选可提交项')+action('batch','批量提交（'+selection.size+'）','','primary',selection.size?'':'disabled'):''}${bucket==='unknown'?action('scan','同步全部记录并核对','','primary'):''}</div></div>
+ ${rows.length?`<section class="draftTable"><div class="grid-scroll">${DraftColumns.header()}<tbody>${rows.map(d=>{
+ const {b,status,inTrash}=info.get(d);
+ const date=displayTime(d.start);
+ return `<tr>${inDraft?`<td class="draftPick"><input type="checkbox" data-check="${esc(d.id)}" aria-label="选择 ${esc(d.name)}" ${selection.has(d.id)?'checked':''} ${b?'disabled':''}></td>`:''}
+ <td><b>${esc(d.name||'待匹配')}</b></td><td>${esc(d.course||'课程未选')}</td><td>${esc(d.progress||'未填进度')}</td>
+ <td>${date.slice(0,10)} <span>${date.slice(11)}</span></td><td>${elapsed(d.minutes)}</td>
  <td class="notes">${esc(d.content?.slice(0,70))}${d.err&&!inTrash?`<p class="errline">${esc(b==='待选学号'?'有同名学生，请点「选择学号」核对教务档案':d.err)}</p>`:''}</td>
- <td class="${inTrash?'subtle':d.status==='done'||!b?'good':'warn'}">${esc(stateText)}</td>
- <td><div class="row smallgap">${rowActions(d)}</div></td></tr>`
- }).join('')}</tbody></table></section>`:empty(inDraft?'还没有草稿':'暂无记录',inDraft?action('tab','从约课日历创建','calendar','link'):'')}
+ <td class="${inTrash?'subtle':d.status==='done'||!b?'good':'warn'}">${esc(status)}</td>
+ <td><div class="row smallgap">${rowActions(d,b)}</div></td></tr>`
+ }).join('')}</tbody></table></div></section>`:empty(inDraft?'还没有草稿':'暂无记录',inDraft?action('tab','从我的课表创建','calendar','link'):'')}</div>
+
  <p class="hint">${bucket==='trash'?'回收站只保存在本机。恢复后，记录会回到原来的列表。':bucket==='unknown'?'请先核对教务记录，避免重复提交。删除只会将本机条目移入回收站，不影响教务记录和日历。':'“试填”只在独立表单里检查字段。提交前会重新核对老师、项目归属、学生、时间和重复课时。未下课、已跳过或有冲突的记录不会自动提交。'}</p>`
 }
 function reviewRemoval(id){
@@ -2814,7 +4307,7 @@ async function moveLocalItem(snapshot,restore){
      }else{
        current.trashFrom=from;current.status='trash';
      }
-     current.updated=Date.now()
+     delete current.approved;current.updated=Date.now()
    });
    selection.delete(snapshot.id);closePopup();render(true);
    toast(restore?'已恢复到「'+(snapshot.trashFrom==='unknown'?'需查证':'草稿')+'」':'已移入本机回收站，可随时恢复')
@@ -2826,7 +4319,7 @@ function editDraft(d){
  const choose=(label,k,opts)=>`<label>${label}<select name="${k}">${option('','暂未选择',d[k])}${optList([...new Set([...opts,d[k]].filter(Boolean))],d[k])}</select></label>`;
  const area=(s,k)=>formField(s,k,d[k],'',true,true);
  pop(frozen?'上课记录':existing?'编辑草稿':'新建草稿',`<div class="hint">${esc(owner)}老师 · ${esc(d.student||'提交前按完整姓名匹配教务档案')}</div>
- ${e?`<p class="hint">日历 · ${esc(e.name||e.title)}　<span id="event-clock">${zoneName(displayZone)} ${displayTime(e.start)}</span>　${e.minutes} 分钟　${eventStatus(e)[0]} ${!frozen&&!e.cancelled&&!e.skipped&&!e.missing?action('adopt','采用日历时间和姓名','','link'):''}</p>`:''}
+ ${e?`<p class="hint">日历 · ${esc(e.name||e.title)}　<span id="event-clock">${zoneName(displayZone)} ${displayTime(e.start)}</span>　${e.minutes} 分钟　${eventStatus(e)[0]} ${!frozen&&!e.cancelled&&!e.skipped&&!e.missing?action('adopt',e.source==='manual'?'采用预约时间、姓名和课程':'采用日历时间和姓名','','link'):''}</p>`:''}
  <div id="edit-fields" class="formgrid">${formField('学生姓名','name',d.name,'maxlength="80" list="names"')}<datalist id="names">${optList([...new Set(state.history.map(r=>r.name))])}</datalist>
  ${LessonTime.field()}
  ${choose('课程','course',courses)}${formField('上课时长（分钟）','minutes',d.minutes||'','type="number" min="1" max="1440"')}
@@ -2856,6 +4349,7 @@ function saveDraft(){
  const d={...editing},name=editField('name').value.trim();
  if(!name)fail('请填写学生姓名');
  if(name!==d.name)d.student='';
+ const booked=eventBy(d.eventKey);if(booked?.student&&booked.name===name)d.student=booked.student;
  d.name=name;d.minutes=Number(editField('minutes').value);d.start=LessonTime.draftValue(editField('date'));
  if(!d.start||d.start<946684800000||d.start>4102444800000||!Number.isInteger(d.minutes)||d.minutes<=0||d.minutes>1440)fail('请核对时间和时长');
  for(const k of ['course','progress','type','content','homework','note','last','next'])d[k]=editField(k).value.trim();
@@ -2867,7 +4361,7 @@ function saveDraft(){
  if((old?.updated||null)!==d.version||old&&old.status!=='draft')fail('这份记录已在其他页面变更，请重新打开');
  if(s.drafts.some(r=>r.id!==d.id&&r.status==='trash'&&sameSlot(d,r)))fail('回收站已有同名同时间记录，请先恢复并核对');
  if(s.drafts.some(r=>r.id!==d.id&&sameSlot(d,r)))fail('同名同时间的记录已存在，请编辑原草稿');
- delete d.version;d.updated=Date.now();
+ delete d.version;delete d.approved;if(old)delete old.approved;d.updated=Math.max(Date.now(),(old?.updated||0)+1);
  d.err=old?.err||'';
  if(d.err&&['student','name','course','progress','type','start','minutes','content','homework','last','next','note'].some(k=>old[k]!==d[k]))
    d.err='草稿已修改，请重新试填核对';
@@ -2879,9 +4373,17 @@ function capture(){
  if(!d.start||!d.name){openPanel('draft');editDraft(blankDraft({...d,start:d.start||Date.now(),minutes:d.minutes||60}));return}
  const old=state.drafts.find(r=>sameSlot(d,r));if(old&&old.status!=='draft')fail('此记录已处理，请在草稿箱核对');
  if(old&&!confirm('已有同一学生、同一时间的草稿。用当前教务表单更新它？'))return;
- const item=blankDraft({...old,...d,updated:Date.now()});if(old)Object.assign(old,item);else state.drafts.push(item);save();openPanel('draft');toast('原表单未提交，已存入本机草稿箱')
+ if(old)delete old.approved;const item=blankDraft({...old,...d,updated:Date.now()});if(old)Object.assign(old,item);else state.drafts.push(item);save();openPanel('draft');toast('原表单未提交，已存入本机草稿箱')
 }
 function draftAction(k,v){
+ if(k==='draft-sort'){
+   const left=$('.draftList .grid-scroll')?.scrollLeft||0;
+   DraftColumns.sort(v,true);render(true);
+   const grid=$('.draftList .grid-scroll');
+   if(grid)grid.scrollLeft=left;
+   $('.draftList [data-do="draft-sort"][data-v="'+v+'"]')?.focus({preventScroll:true});
+   return
+ }
  const d=draftBy(v);
  if(k==='new'||k==='add-on')editDraft(blankDraft(k==='add-on'?{start:ZonedClock.candidates(v+' 10:00',displayZone)[0]}:{}));
  if(k==='edit')editDraft(d);
@@ -2903,7 +4405,7 @@ function draftAction(k,v){
  editField('course').dispatchEvent(new Event('change'));
  $('#ref').textContent='取自 '+zoneName(displayZone)+' '+displayTime(r.start).slice(0,10)+'，请核对进度'
  }
- if(k==='adopt'){const e=eventBy(editing.eventKey);if(e.name)editField('name').value=e.name;editField('minutes').value=e.minutes;LessonTime.setDraft(editField('date'),e.start)}
+ if(k==='adopt'){const e=eventBy(editing.eventKey);if(e.name)editField('name').value=e.name;if(e.source==='manual'){editField('course').value=e.course||'';editField('course').dispatchEvent(new Event('change'))}editField('minutes').value=e.minutes;LessonTime.setDraft(editField('date'),e.start)}
 }
 
 // 只在用户明确操作后建立同源工作区。使用后台标签页可能使浏览器暂停计时。
@@ -3000,12 +4502,19 @@ function recheck(q){
  if(!d||JSON.stringify(d)!==JSON.stringify(q))fail('草稿在其他页面已变更');
  const reason=blocker(d);if(reason)fail(reason);return d
 }
-async function processBatch(queue){
- if(popup!=='review'||!queue.length)return;
+async function processBatch(queue,automatic=false){
+ if(!queue.length||(automatic?!queue.every(d=>Approval.due(d)):popup!=='review'))return;
  const remaining=queue.slice();
  return runTask('批量提交 · 共 '+queue.length+' 条',async()=>{
  let completed=0,skipped=0,unknown=0;
  try{
+ if(automatic){
+   transaction(()=>{
+     const checked=queue.map(q=>{const d=recheck(q);if(!Approval.due(d))fail('定时审核已失效');return d});
+     for(const d of checked)delete d.approved
+   });
+   for(const q of queue)delete q.approved
+ }
  await readAll();
  for(const [i,q] of queue.entries()){
  activeCheck();load();
@@ -3022,7 +4531,7 @@ async function processBatch(queue){
    receipt=await Portal.submit(checked,doc,task.signal,()=>{
      activeCheck();
      pending=transaction(()=>{
-       const d=recheck(q);d.status='submitting';d.updated=Date.now();d.err='等待教务回执';d.student=checked.student;
+       const d=recheck(q);delete d.approved;d.status='submitting';d.updated=Date.now();d.err='等待教务回执';d.student=checked.student;
        return {...d}
      });
      dispatched=true;stage('提交 '+label);
@@ -3199,7 +4708,7 @@ const StudentSearch=(()=>{
      if(n&&n.length<=45&&!/[<>@/\\\r\n]/.test(n))seen.add(n)
    }
    for(const rows of [state.history,state.events,state.drafts])for(const r of rows)if(r.status!=='trash')add(r.name);
-   const list=document.getElementById(el.getAttribute('aria-controls')||'');
+   const list=el.ownerDocument.getElementById(el.getAttribute('aria-controls')||'');
    for(const option of list?.querySelectorAll('[role=option]')||[])add(option.textContent);
    return [...seen]
  }
@@ -3210,7 +4719,7 @@ const StudentSearch=(()=>{
  function keepText(){
    const c=current;if(!c)return;
    const {el,raw,term,from,to}=c;
-   if(!el.isConnected||document.activeElement!==el||composing){stop();return}
+   if(!el.isConnected||el.ownerDocument.activeElement!==el||composing){stop();return}
    if(el.value===term){
      el.value=raw;
      if(el.selectionStart!==null)el.setSelectionRange(from??raw.length,to??raw.length)
@@ -3229,12 +4738,12 @@ const StudentSearch=(()=>{
    // one event. Native keystrokes must never append to the translated name.
    e.stopImmediatePropagation();
    el.value=term;
-   try{el.dispatchEvent(new Event('input',{bubbles:true,composed:true}))}
+   try{el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true,composed:true}))}
    finally{keepText()}
    if(!current)return;
    obs=new MutationObserver(keepText);
    const wrap=el.closest('.el-select');if(wrap)obs.observe(wrap,{attributes:true,subtree:true,childList:true,characterData:true});
-   const target=document.getElementById(el.getAttribute('aria-controls')||'')?.closest('.el-select-dropdown');
+   const target=el.ownerDocument.getElementById(el.getAttribute('aria-controls')||'')?.closest('.el-select-dropdown');
    if(target)obs.observe(target,{attributes:true,subtree:true,childList:true,characterData:true});
    paint=requestAnimationFrame(keepText);delayed=setTimeout(keepText,420)
  }
@@ -3253,15 +4762,15 @@ const StudentSearch=(()=>{
    if(!owner)return;
    for(const input of document.querySelectorAll('.el-form-item .el-select input[role="combobox"]'))describe(input)
  }
- function install(){
-   document.addEventListener('input',onInput,true);
-   document.addEventListener('compositionstart',e=>{if(inputOf(e.target)){stop();composing=true}},true);
-   document.addEventListener('compositionend',()=>{composing=false},true);
-   document.addEventListener('focusout',e=>{if(e.target===current?.el||inputOf(e.target)){stop();composing=false}},true);
-   document.addEventListener('keydown',e=>{if(e.target===current?.el&&e.key==='Escape')stop()},true);
-   window.addEventListener('hashchange',()=>{stop();composing=false})
+ function install(doc=document){
+   doc.addEventListener('input',onInput,true);
+   doc.addEventListener('compositionstart',e=>{if(inputOf(e.target)){stop();composing=true}},true);
+   doc.addEventListener('compositionend',()=>{composing=false},true);
+   doc.addEventListener('focusout',e=>{if(e.target===current?.el||inputOf(e.target)){stop();composing=false}},true);
+   doc.addEventListener('keydown',e=>{if(e.target===current?.el&&e.key==='Escape')stop()},true);
+   doc.defaultView.addEventListener('hashchange',()=>{stop();composing=false})
  }
- return {install,refresh,translate}
+ return {install,refresh,translate,describe}
 })();
 
 // Render an actual sibling of Vue's #app. Keep the native controls mounted for fast handoff.
@@ -3278,7 +4787,8 @@ const Desk=(()=>{
    card:'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h.01',list:'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'
  };
  const svg=(k,size=18)=>icons[k]?`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`:ico(k,size);
- const routes=['我的上课记录','学生看板','约课日历','草稿箱','设置'], ids=['records','board','calendar','draft','settings'];
+ const routes={records:'我的上课记录',board:'学生看板',calendar:'我的课表',draft:'草稿箱',settings:'设置'};
+ const ids=Object.keys(routes);
  const navIcons={'我的课酬':'wallet','作品审核':'review','院校库':'school','游戏职位':'job','文书工具':'write'};
  const txt=el=>(el?.textContent||'').trim();
  const isMy=()=>/^#\/my(?:[/?]|$)/.test(location.hash);
@@ -3297,13 +4807,14 @@ const Desk=(()=>{
  const key=r=>JSON.stringify([r.name,r.start,r.course]);
  const enabled=b=>b?.isConnected&&!b.disabled&&b.getAttribute('aria-disabled')!=='true';
  let modern=false,preferred=true,hiddenSite=null,priorStyle='',chosenOwner='',switchSlot=null,modeStamp='',lastHash='',lastNative='',lastEdit=0;
- let list=[],filters={q:'',month:'',course:'',page:1},mode='count';
- const clear=()=>{filters={q:'',month:'',course:'',page:1}};
+ let list=[],filters={q:'',month:'',course:'',group:'',page:1},mode='count';
+ const clear=()=>{filters={q:'',month:'',course:'',group:'',page:1}};
  function sidebar(){
+   const current=isAgenda(tab)?'calendar':tab;
    const n=state.drafts.filter(d=>d.status==='draft').length;
    const extra=links().filter(a=>title(a)&&title(a)!=='我的上课记录');
    return `<aside><div class="identity"><span class="symbol"><svg viewBox="0 0 32 32" width="29" height="29" fill="none" aria-hidden="true"><path fill="currentColor" d="M4 7 11 4V21L4 24ZM13 6l7-3v23l-7 3zM22 10l6-3v14l-6 3z"/></svg></span>课录</div>
-   <nav class="rail" aria-label="工作台">${ids.map((k,i)=>action('tab',svg(k,19)+routes[i]+(k==='draft'?badge(n):''),k,k===tab?'sel':'',k===tab?'aria-current="page"':'')).join('')}</nav>
+   <nav class="rail" aria-label="工作台">${ids.map(k=>action('tab',svg(k,19)+routes[k]+(k==='draft'?badge(n):''),k,k===current?'sel':'',k===current?'aria-current="page"':'')).join('')}</nav>
    ${extra.length?`<div class="railTitle">教务系统</div><nav class="rail native" aria-label="教务系统">${extra.map(a=>action('site-link',svg(navIcons[title(a)]||'list',18)+esc(title(a))+badge(txt(a.querySelector('.nav-badge'))),title(a))).join('')}</nav>`:''}
    <div class="profile">${avatar(owner)}<div><strong>${esc(owner)}</strong><small>授课老师</small></div>${findButton(bar(),'退出')?action('site-link',svg('out'),'退出','icon','title="退出教务登录" aria-label="退出教务登录"'):''}</div></aside>`
  }
@@ -3314,7 +4825,7 @@ const Desk=(()=>{
  function shell(body){
    const online=!!GM_getValue(namespace('url'),'');
    return sidebar()+`<div class="paper"><div class="roof"><div class="row dateLabel">${dateLabel()}</div><div class="row roofActions">
-   ${action('tab',`<i></i>${online?(state.syncNote?.includes('失败')?'日历同步异常':state.synced?'Google 日历已同步':'Google 日历已连接'):'连接 Google 日历'}`,online?'calendar':'settings','online '+(online&&state.synced&&!state.syncNote?.includes('失败')?'connected':''),`title="${esc(online&&state.synced?'上次同步 '+displayTime(state.synced):'日历设置')}"`)}
+   ${isAgenda(tab)?'':action('tab',`<i></i>${online?(state.syncNote?.includes('失败')?'日历同步异常':state.synced?'Google 日历已同步':'Google 日历已连接'):'连接 Google 日历'}`,online?'google':'settings','online '+(online&&state.synced&&!state.syncNote?.includes('失败')?'connected':''),`title="${esc(online&&state.synced?'上次同步 '+displayTime(state.synced):'日历设置')}"`)}
    ${action('night',svg(isDark()?'sun':'moon',19),'','icon','title="切换明暗" aria-label="切换明暗"')}${action('legacy',svg('swap',16)+'切回旧版','','old')}</div></div><main class="pane-${tab}">${body}</main></div>`
  }
  function avatar(name){
@@ -3329,8 +4840,8 @@ const Desk=(()=>{
    const total=sumMinutes(rows),max=Math.max(1,...series),unit=mode==='count'?'节':'小时';
    const seriesJan=months[0].slice(0,4)===end.slice(0,4);
    return `<section class="overview">
-   <div class="between"><h3>授课概览</h3><div class="modes">${action('chart-type','节数','count',mode==='count'?'sel':'')}${action('chart-type','时长','hours',mode==='hours'?'sel':'')}</div></div>
-   <div class="totals"><div><span>上课次数</span><b>${rows.length}</b>节</div><div><span>学生人数</span><b>${new Set(rows.map(r=>r.name)).size}</b>人</div><div title="已知时长，缺少单位的记录不计入"><span>累计时长</span><b>${Math.floor(total/60)}</b>小时 ${total%60?`<b>${total%60}</b>分`:''}</div></div>
+   <div class="between"><h3>授课概览${filters.group?' · '+esc(filters.group):''}</h3><div class="modes">${action('chart-type','节数','count',mode==='count'?'sel':'')}${action('chart-type','时长','hours',mode==='hours'?'sel':'')}</div></div>
+   <div class="totals"><div><span>上课次数</span><b>${rows.length}</b>节</div><div><span>学生人数</span><b>${new Set(rows.map(studentLabel)).size}</b>人</div><div title="已知时长，缺少单位的记录不计入"><span>累计时长</span><b>${Math.floor(total/60)}</b>小时 ${total%60?`<b>${total%60}</b>分`:''}</div></div>
    <div class="spark" aria-label="最近 12 个授课月份">${series.map((n,i)=>{
      const m=months[i],label=(!i||!seriesJan&&m.endsWith('-01'))?m.slice(2,4)+'年'+Number(m.slice(5))+'月':Number(m.slice(5))+'月',desc=m+' · '+n+' '+unit;
      return action('filter-month',`<span class="col" style="height:${Math.max(3,Math.round(n/max*78))}%"><b>${n}</b></span><span class="label">${label}</span>`,m,'datum '+(filters.month?filters.month===m?'hot':'':i===11?'hot':''),`aria-label="${desc}" title="${desc}"`)
@@ -3340,11 +4851,11 @@ const Desk=(()=>{
    let today=displayTime(Date.now()).slice(0,10);
    const date=state.events.filter(e=>!e.cancelled&&!e.skipped&&!e.missing&&displayTime(e.start).slice(0,10)>=today);
    const first=date.length?displayTime(date[0].start).slice(0,10):today,items=date.filter(e=>displayTime(e.start).startsWith(first));
-   return `<section class="schedule"><div class="between"><h3>${first===today?'今日约课':first.slice(5).replace('-',' / ')+' 约课'} ${badge(items.length)}</h3>${action('tab','查看日历'+svg('go',16),'calendar','link')}</div>
+   return `<section class="schedule"><div class="between"><h3>${first===today?'今日约课':first.slice(5).replace('-',' / ')+' 约课'} ${badge(items.length)}</h3>${action('agenda-jump','查看日历'+svg('go',16),items[0]?.key,'link')}</div>
    <div class="scheduleList">${items.length?items.map(e=>{
     const [s,c]=eventStatus(e);
-    return action('event',`<span class="times"><b>${timeString(e.start)}</b><small>${timeString(e.start+e.minutes*60000)}</small></span><span class="eventName">${esc(e.name||'待匹配学生')}<small>${elapsed(e.minutes)} · 一对一</small></span><span class="tag ${c}">${s}</span>`,e.key,'appointment')
-   }).join(''):`<div class="dayEmpty">${svg('calendar',28)}<span>${state.synced?'暂无后续约课':'还没有同步约课'}</span>${action('tab',state.synced?'查看完整日历':'设置 Google 日历',state.synced?'calendar':'settings','link')}</div>`}</div>
+    return action('event',`<span class="times"><b>${timeString(e.start)}</b><small>${timeString(e.start+e.minutes*60000)}</small></span><span class="eventName">${esc(e.name||'待匹配学生')}<small>${elapsed(e.minutes)} · ${agendaNames[agendaTab(e)]}</small></span><span class="tag ${c}">${s}</span>`,e.key,'appointment')
+   }).join(''):`<div class="dayEmpty">${svg('calendar',28)}<span>暂无后续约课</span>${action('add-booking','手动约课','','link')}</div>`}</div>
    ${alertBox()?action('show-review',svg('review',17)+`<span>${esc((alertText().match(/(\d+)\s*个/)?.[1]||''))} 个项目待提交作品审核</span>`+svg('right',16),'','reviewLine'):action('new',svg('add',16)+'新建上课草稿','','reviewLine plain')}</section>`
  }
  function combined(){
@@ -3364,43 +4875,45 @@ const Desk=(()=>{
    // Never guess at moved/deleted rows. If the snapshot no longer agrees, use the live page until a full scan.
    const stale=!!(cache.length&&live.total!=null&&(live.total!==cache.length||head.some(r=>!byKey.has(key(r)))));
    const rows=stale?head:head.concat(cache.filter(r=>!used.has(r))).sort((a,b)=>b.start-a.start);
-   return {rows,live,partial:stale||!!(live.total>rows.length)}
+   return {rows:Enrollment.visible(rows),live,partial:stale||!!(live.total>rows.length)}
  }
  function records(){
    const {rows,live,partial}=combined();
    const months=[...new Set(rows.map(r=>monthOf(r.start)))].sort().reverse();
    if(filters.month&&!months.includes(filters.month))filters.month='';
-   const hasFilter=filters.month||filters.course||filters.q;
+   const hasFilter=filters.month||filters.course||filters.group||filters.q;
    const scanned=partial?'当前仅显示教务第 '+(live.page||1)+' 页，点击「同步全部记录」读取所有页':state.scanned?'上次同步 '+displayTime(state.scanned):'教务系统当前记录';
    return `<div class="between head"><div class="pageTitle"><h2>我的上课记录</h2><span class="stamp">${esc(scanned)}</span></div><div class="row">
    ${action('scan',svg('sync',16)+'同步全部记录')}${action('write',svg('add',17)+'填写上课记录','','primary')}</div></div>
-   <div class="overviewGrid">${stats(rows)}${appointments()}</div>
+   <div class="overviewGrid">${stats(filters.group?rows.filter(r=>Enrollment.matches(r.name,filters.group)):rows)}${appointments()}</div>
    <section class="ledger"><div class="between tools"><div class="row ledgerPickBar"><h3>上课明细</h3><span id="hits" role="status" aria-live="polite"></span>
    ${action('ledger-all','全选','','link','title="全选当前筛选结果，包含所有分页"')}${action('ledger-clear','取消选择','','link','hidden')}</div>
    <div class="row queries"><div class="query">${svg('search',16)}<input id="query" type="search" value="${esc(filters.q)}" placeholder="搜索学生、课程或上课内容" aria-label="搜索学生、课程或上课内容"></div>
    <select id="period" aria-label="查找月份">${option('','全部月份',filters.month)}${optList(months,filters.month)}</select>
+   ${Enrollment.filter(filters.group)}
    <select id="subject" aria-label="课程分类">${option('','全部课程',filters.course)}${optList([...new Set(rows.map(r=>r.course).filter(Boolean))],filters.course)}</select>
-   ${action('filters-off','重置','','link',hasFilter?'':'hidden')}${action('ledger-csv',svg('download',16)+'导出','','','title="导出筛选结果"')}</div></div>
+   ${LedgerColumns.tools()}${action('filters-off','重置','','link',hasFilter?'':'hidden')}${action('ledger-csv',svg('download',16)+'导出','','','title="导出筛选结果"')}</div></div>
    <div id="ledgerBody">${ledger(rows,live,partial)}</div></section>`
  }
  let hits=0,results=[];
  const picks=LedgerPicks();
  function ledger(rows,live,partial){
    const q=filters.q.trim().toLowerCase();
-   results=rows.filter(r=>(!filters.month||monthOf(r.start)===filters.month)&&(!filters.course||r.course===filters.course)&&([r.name,r.course,r.content,r.homework,r.type].join(' ').toLowerCase().includes(q)||Pinyin.match(r.name,q)));
+   results=rows.filter(r=>Enrollment.matches(r.name,filters.group)&&(!filters.month||monthOf(r.start)===filters.month)&&(!filters.course||r.course===filters.course)&&([studentLabel(r),r.name,r.course,r.content,r.homework,r.type].join(' ').toLowerCase().includes(q)||Pinyin.match(studentLabel(r),q)));
+   LedgerColumns.orderLessons(results);
    hits=results.length;
-   picks.bind(results,JSON.stringify([owner,q,filters.month,filters.course]));
+   picks.bind(results,JSON.stringify([owner,q,filters.month,filters.course,filters.group]));
    const pages=Math.max(1,Math.ceil(hits/15));filters.page=Math.min(pages,Math.max(1,filters.page));
    list=results.slice((filters.page-1)*15,filters.page*15);
    const nums=Array.from({length:pages},(_,i)=>i+1).filter(n=>n===1||n===pages||Math.abs(n-filters.page)<3);
-   return (list.length?`<div class="grid-scroll"><table class="lessonRows"><thead><tr><th class="pickCell"><label title="全选本页或取消本页选择"><input type="checkbox" id="pickPage" aria-label="全选本页"></label></th><th>学生</th><th>上课时间</th><th>课程</th><th>项目进度</th><th>时长</th><th>上课内容</th><th>操作</th></tr></thead><tbody>${list.map((r,i)=>{
+   return (list.length?`<div class="grid-scroll">${LedgerColumns.header()}<tbody>${list.map((r,i)=>{
     const pct=/^\d+%$/.test(r.progress)?Math.min(100,parseInt(r.progress)):0,dt=displayTime(r.start);
-    return `<tr><td class="pickCell"><label title="选择这条记录，按住 Shift 可连续选择"><input type="checkbox" data-pick-row="${i}" aria-label="选择 ${esc(r.name)} ${dt} 第 ${(filters.page-1)*15+i+1} 条"></label></td><td>${action('lesson-detail',avatar(r.name)+`<b>${esc(r.name)}</b>`,i,'student')}</td>
+    return `<tr><td class="pickCell"><label title="选择这条记录，按住 Shift 可连续选择"><input type="checkbox" data-pick-row="${i}" aria-label="选择 ${esc(studentLabel(r))} ${dt} 第 ${(filters.page-1)*15+i+1} 条"></label></td><td>${action('lesson-detail',avatar(studentLabel(r))+`<b>${esc(studentLabel(r))}</b>`,i,'student',`title="${esc(studentLabel(r))}"`)}</td><td>${Enrollment.tag(studentLabel(r))}</td>
     <td title="北京 ${bj(r.start)} · 洛杉矶 ${ZonedClock.format(r.start,'la')}">${dt.slice(0,10).replaceAll('-','/')}<span class="time">${dt.slice(-5)}</span></td><td>${esc(r.course||'—')}${r.type?`<small class="type">${esc(r.type)}</small>`:''}</td>
     <td><div class="meter ${pct===100?'complete':''}"><span><i style="width:${pct}%"></i></span>${esc(r.progress||'—')}</div></td><td>${esc(r.minutes?elapsed(r.minutes):r.durationRaw||'待核对')}</td>
     <td>${action('lesson-detail',esc(r.content||'查看详情'),i,'feedback',`title="${esc(r.content||'查看详情')}"`)}</td>
-    <td><div class="row smallgap">${enabled(r.edit)?action('row-edit','修改',i,'link'):action('lesson-detail','详情',i,'link')}${action('row-card',svg('card',17),i,'icon',`aria-label="预览${esc(r.name)}打卡图" title="预览打卡图"`)}${action('row-quick',svg('copy',16),i,'icon',`aria-label="复制${esc(r.name)}打卡图" title="复制打卡图"`)}</div></td></tr>`
-   }).join('')}</tbody></table></div>`:empty(q||filters.course||filters.month?'未找到匹配的记录':'暂无记录',action('filters-off','清除筛选','','link')))+
+    <td><div class="row smallgap">${enabled(r.edit)?action('row-edit','修改',i,'link'):action('lesson-detail','详情',i,'link')}${action('row-card',svg('card',17),i,'icon',`aria-label="预览${esc(studentLabel(r))}打卡图" title="预览打卡图"`)}${action('row-quick',svg('copy',16),i,'icon',`aria-label="复制${esc(studentLabel(r))}打卡图" title="复制打卡图"`)}</div></td></tr>`
+   }).join('')}</tbody></table></div>`:empty(q||filters.group||filters.course||filters.month?'未找到匹配的记录':'暂无记录',action('filters-off','清除筛选','','link')))+
    `<div class="between paging"><span>${partial?'当前页 '+rows.length+' 条，教务共 '+(live.total??'—')+' 条':'共 '+hits+' 条记录'}</span><div class="row smallgap">
    ${action('ledger-page',svg('left',15),filters.page-1,'','aria-label="上一页" '+(filters.page===1?'disabled':''))}
    ${nums.map((n,i)=>(i&&nums[i-1]!==n-1?' … ':'')+action('ledger-page',n,n,n===filters.page?'sel':'')).join('')}
@@ -3439,9 +4952,9 @@ const Desk=(()=>{
    if(id==='query'){
     filters.q=e.target.value;filters.page=1;
     const {rows,live,partial}=combined();
-    $('#ledgerBody').innerHTML=ledger(rows,live,partial);countLabel();
-    $('[data-do="filters-off"]').hidden=!(filters.q||filters.month||filters.course);
-   } else if(id==='period'||id==='subject'){filters[id==='period'?'month':'course']=e.target.value;filters.page=1;render(true)}
+    $('#ledgerBody').innerHTML=ledger(rows,live,partial);LedgerColumns.mount();countLabel();
+    $('[data-do="filters-off"]').hidden=!(filters.q||filters.month||filters.course||filters.group);
+   } else if(['period','subject','classFilter'].includes(id)){filters[{period:'month',subject:'course',classFilter:'group'}[id]]=e.target.value;filters.page=1;render(true)}
  }
  async function detail(i){
    const row=list[i];if(!row)fail('请刷新记录');
@@ -3449,7 +4962,7 @@ const Desk=(()=>{
    try{r=await LiveRows.withDetails(row)}
    catch(e){r={...row,homework:''};toast(e.message,true)}
    if(task||popup||list[i]!==row||tab!=='records'||row.teacher!==owner)return;
-   pop(r.name+' · '+(r.course||'上课详情'),`<p class="hint">${zoneName(displayZone)} ${displayTime(r.start)}　·　${r.minutes?elapsed(r.minutes):'时长待核对'}　·　${esc(r.progress)}</p>
+   pop(studentLabel(r)+' · '+(r.course||'上课详情'),`<p class="hint">报名班型 · ${esc(Enrollment.group(r.name))}</p><p class="hint">${zoneName(displayZone)} ${displayTime(r.start)}　·　${r.minutes?elapsed(r.minutes):'时长待核对'}　·　${esc(r.progress)}</p>
     ${[['上课内容',r.content],['本次作业',r.homework],['上次完成情况',r.last],['下节安排',r.next],['备注',r.note]].filter(a=>a[1]).map(([k,v])=>`<div class="detailNote"><b>${k}</b><p>${esc(v)}</p></div>`).join('')}
     <div class="row bottom">${action('row-person','学生档案',i)}${enabled(r.edit)?action('row-edit','修改',i):''}<span class="push"></span>${action('row-card','打卡图',i)}${action('row-quick',svg('copy')+'复制打卡图',i,'primary')}</div>`);
  }
@@ -3483,7 +4996,7 @@ const Desk=(()=>{
  }
  function setLayout(value){
    if(task||popup||!owner||!isMy())return;
-   if(value)mount(ids.includes(tab)?tab:'records');
+   if(value)mount(ids.includes(tab)||isAgenda(tab)?tab:'records');
    else{hideWorkspace();topActions('legacy')}
    preferred=value;GM_setValue(namespace('layout'),value?'new':'old')
  }
@@ -3580,6 +5093,18 @@ const Desk=(()=>{
    if(k==='show-review')return pop('待审核项目',`<p class="detailNote">${esc(alertText())}</p><div class="row bottom">${action('close','关闭')}${action('review-link','去提交作品','','primary')}</div>`);
    if(k==='review-link')return nativeAction(findButton(alertBox(),'去提交作品'));
    if(k==='chart-type'){mode=v;render(true);return}
+   if(k==='ledger-sort'){
+     const left=$('#ledgerBody .grid-scroll')?.scrollLeft||0;
+     LedgerColumns.sort(v,true);
+     filters.page=1;
+     const {rows,live,partial}=combined();
+     $('#ledgerBody').innerHTML=ledger(rows,live,partial);
+     LedgerColumns.mount();countLabel();
+     const grid=$('#ledgerBody .grid-scroll');
+     if(grid)grid.scrollLeft=left;
+     $('#ledgerBody [data-do="ledger-sort"][data-v="'+v+'"]')?.focus({preventScroll:true});
+     return
+   }
    if(k==='ledger-all'){picks.all();countLabel();return}
    if(k==='ledger-clear'){picks.clear();countLabel();return}
    if(k==='ledger-csv'){const picked=picks.selected();return csv(picked.length?picked:results)}
@@ -3596,19 +5121,21 @@ const Desk=(()=>{
      if(!fresh?.edit)fail('这条记录的修改入口已变化，请先同步或切回旧版核对。');
      return nativeAction(fresh.edit)
    }
-   if(k==='row-person'){closePopup();tab='board';Object.assign(view,{student:row.name,q:'',month:'',course:'',flag:false});render();return}
+   if(k==='row-person'){closePopup();tab='board';Object.assign(view,{student:studentLabel(row),q:'',month:'',course:'',group:'',flag:false});render();return}
    if(k==='row-card'){if(popup)closePopup();return previewLesson(row)}
    if(k==='row-quick')return copyLesson(row)
  }
  root.addEventListener('click',checkRow);
- const actions=new Set(['legacy','write','site-link','show-review','review-link','chart-type','ledger-all','ledger-clear','ledger-csv','filters-off','ledger-page','filter-month','lesson-detail','row-person','row-edit','row-card','row-quick']);
+ const actions=new Set(['legacy','write','site-link','show-review','review-link','chart-type','ledger-sort','ledger-all','ledger-clear','ledger-csv','filters-off','ledger-page','filter-month','lesson-detail','row-person','row-edit','row-card','row-quick']);
  return {shell,dateLabel,records,filter,countLabel,update,open,run,actions,paintSiteNight,active:()=>modern,restore:hideWorkspace}
 })();
 
 function render(keep=false){
  const el=$('#app'),top=el.scrollTop;
- const body=tab==='records'?Desk.records():tab==='board'?board():tab==='draft'?draftsPage():tab==='calendar'?calendarPage():settings();
+ if(tab==='board'||tab==='records'||isAgenda(tab))Enrollment.load();
+ const body=tab==='records'?Desk.records():tab==='board'?board():tab==='draft'?draftsPage():isAgenda(tab)?calendarPage():settings();
  el.innerHTML=Desk.active()?Desk.shell(body):titlebar(tab,state.drafts.filter(d=>d.status==='draft').length)+'<main>'+body+'</main>';
+ for(const layout of tableLayouts)layout.mount();
  if(tab==='settings')PhrasePicker.local(el);
  Desk.countLabel();el.scrollTop=keep?top:0;
 }
@@ -3625,15 +5152,15 @@ function refreshLayout(){
  const who=Portal.teacher();
  if(who!==owner){
    if(task){task.abort();return}
-   closePopup(true);Desk.restore();selection.clear();owner=who;state=defaults();tab='records';bucket='draft';displayedCard=null;view.student=view.month=view.course=view.q='';view.flag=false;
-   LessonTime.loadPreference();
+   closePopup(true);Desk.restore();selection.clear();owner=who;state=defaults();tab='records';bucket='draft';agendaViews=makeViews();displayedCard=null;view.group=view.student=view.month=view.course=view.q='';view.flag=false;
+   LessonTime.loadPreference();if(owner)for(const layout of tableLayouts)layout.load()
    if(owner)load()
  }
  Desk.update();StudentSearch.refresh();PhrasePicker.refresh();LessonTime.refresh()
 }
 let lastCheck=0;
 async function tick(){
- refreshLayout();if(!owner||document.hidden||task||fetching||popup||Date.now()-lastCheck<60000)return;
+ refreshLayout();LessonTime.syncZone();if(owner&&!task){Phone.tick();await Approval.tick()}if(!owner||document.hidden||task||fetching||popup||Date.now()-lastCheck<60000)return;
  lastCheck=Date.now();if(!$('#app').hidden&&tab==='settings')return;
  if(state.prefs.poll&&Date.now()-state.synced>1800000&&navigator.locks){
  await navigator.locks.request('maxs-calendar-'+owner,{ifAvailable:true},async lock=>{
@@ -3647,8 +5174,14 @@ async function dispatch(k,v){
  if(k==='open'){openPanel();return}
  if(k==='shut'){shut();return}
  if(k==='tab'){load();tab=v;render();return}
+ if(k==='auto-zone')return LessonTime.toggle();
  if(k==='timezone')return LessonTime.choose(v);
- ensureOwner();if(Desk.actions.has(k))return Desk.run(k,v);if(onThemeAction(k,v)||boardAction(k,v))return;
+ ensureOwner();if(Desk.actions.has(k))return Desk.run(k,v);if(Enrollment.handle(k,v)||onThemeAction(k,v)||boardAction(k,v))return;
+ if(k==='book-student'||k.endsWith('-booking'))return Booking.actions(k,v);
+ if(k==='proton')return Proton.dialog(v);
+ if(k==='ics-download')return Proton.download(v);
+ if(k.startsWith('approval-'))return Approval.handle(k,v);
+ if(k.startsWith('phone-'))return Phone.action(k,v);
  if(k==='scan')return scanAll();
  if(k==='summary-img'||k==='quick-img'){
    const record=Portal.summary();
@@ -3713,9 +5246,10 @@ root.addEventListener('change',e=>{const id=e.target.dataset.check;if(id){if(e.t
 root.addEventListener('keydown',e=>{
  e.stopPropagation();
  if(e.isComposing||e.keyCode===229||e.target===composingFind||e.target.id==='find')return;
+ if(e.key==='Escape'&&(e.target.closest?.('option')||globalThis.CSS?.supports?.('selector(select:open)')&&root.querySelector("select:open")))return;
  if(e.key==='Escape'&&!task&&popup!=='edit'){if(popup)closePopup();else shut()}
 });
-window.addEventListener('beforeunload',e=>{if(task||popup==='edit'||LessonTime.pending()){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(task||popup==='edit'||popup==='booking'||LessonTime.pending()){e.preventDefault();e.returnValue=''}});
 media.addEventListener('change',()=>{applyTheme()});
 applyTheme();
 GM_registerMenuCommand('课录 · 教学工作台',()=>openPanel('board'));
@@ -3727,8 +5261,9 @@ function onSiteChange(){
  if(pendingPaint)return;pendingPaint=true;requestAnimationFrame(()=>{pendingPaint=false;watch()})
 }
 const rootVue=document.querySelector('#app');
-StudentSearch.install();
+StudentSearch.install();for(const layout of tableLayouts)layout.install();
 function syncDisplay(){
+ LessonTime.syncZone(true);
  if(document.hidden||task||popup||(!$('#app').hidden&&tab==='settings'))return;
  const saved={...baseTheme,...JSON.parse(GM_getValue('krecord-display','{}'))};
  if(JSON.stringify(saved)===JSON.stringify(theme))return;

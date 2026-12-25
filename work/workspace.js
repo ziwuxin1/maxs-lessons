@@ -12,7 +12,8 @@ const Desk=(()=>{
    card:'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h.01',list:'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'
  };
  const svg=(k,size=18)=>icons[k]?`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`:ico(k,size);
- const routes=['我的上课记录','学生看板','约课日历','草稿箱','设置'], ids=['records','board','calendar','draft','settings'];
+ const routes={records:'我的上课记录',board:'学生看板',calendar:'我的课表',draft:'草稿箱',settings:'设置'};
+ const ids=Object.keys(routes);
  const navIcons={'我的课酬':'wallet','作品审核':'review','院校库':'school','游戏职位':'job','文书工具':'write'};
  const txt=el=>(el?.textContent||'').trim();
  const isMy=()=>/^#\/my(?:[/?]|$)/.test(location.hash);
@@ -31,13 +32,14 @@ const Desk=(()=>{
  const key=r=>JSON.stringify([r.name,r.start,r.course]);
  const enabled=b=>b?.isConnected&&!b.disabled&&b.getAttribute('aria-disabled')!=='true';
  let modern=false,preferred=true,hiddenSite=null,priorStyle='',chosenOwner='',switchSlot=null,modeStamp='',lastHash='',lastNative='',lastEdit=0;
- let list=[],filters={q:'',month:'',course:'',page:1},mode='count';
- const clear=()=>{filters={q:'',month:'',course:'',page:1}};
+ let list=[],filters={q:'',month:'',course:'',group:'',page:1},mode='count';
+ const clear=()=>{filters={q:'',month:'',course:'',group:'',page:1}};
  function sidebar(){
+   const current=isAgenda(tab)?'calendar':tab;
    const n=state.drafts.filter(d=>d.status==='draft').length;
    const extra=links().filter(a=>title(a)&&title(a)!=='我的上课记录');
    return `<aside><div class="identity"><span class="symbol"><svg viewBox="0 0 32 32" width="29" height="29" fill="none" aria-hidden="true"><path fill="currentColor" d="M4 7 11 4V21L4 24ZM13 6l7-3v23l-7 3zM22 10l6-3v14l-6 3z"/></svg></span>课录</div>
-   <nav class="rail" aria-label="工作台">${ids.map((k,i)=>action('tab',svg(k,19)+routes[i]+(k==='draft'?badge(n):''),k,k===tab?'sel':'',k===tab?'aria-current="page"':'')).join('')}</nav>
+   <nav class="rail" aria-label="工作台">${ids.map(k=>action('tab',svg(k,19)+routes[k]+(k==='draft'?badge(n):''),k,k===current?'sel':'',k===current?'aria-current="page"':'')).join('')}</nav>
    ${extra.length?`<div class="railTitle">教务系统</div><nav class="rail native" aria-label="教务系统">${extra.map(a=>action('site-link',svg(navIcons[title(a)]||'list',18)+esc(title(a))+badge(txt(a.querySelector('.nav-badge'))),title(a))).join('')}</nav>`:''}
    <div class="profile">${avatar(owner)}<div><strong>${esc(owner)}</strong><small>授课老师</small></div>${findButton(bar(),'退出')?action('site-link',svg('out'),'退出','icon','title="退出教务登录" aria-label="退出教务登录"'):''}</div></aside>`
  }
@@ -48,7 +50,7 @@ const Desk=(()=>{
  function shell(body){
    const online=!!GM_getValue(namespace('url'),'');
    return sidebar()+`<div class="paper"><div class="roof"><div class="row dateLabel">${dateLabel()}</div><div class="row roofActions">
-   ${action('tab',`<i></i>${online?(state.syncNote?.includes('失败')?'日历同步异常':state.synced?'Google 日历已同步':'Google 日历已连接'):'连接 Google 日历'}`,online?'calendar':'settings','online '+(online&&state.synced&&!state.syncNote?.includes('失败')?'connected':''),`title="${esc(online&&state.synced?'上次同步 '+displayTime(state.synced):'日历设置')}"`)}
+   ${isAgenda(tab)?'':action('tab',`<i></i>${online?(state.syncNote?.includes('失败')?'日历同步异常':state.synced?'Google 日历已同步':'Google 日历已连接'):'连接 Google 日历'}`,online?'google':'settings','online '+(online&&state.synced&&!state.syncNote?.includes('失败')?'connected':''),`title="${esc(online&&state.synced?'上次同步 '+displayTime(state.synced):'日历设置')}"`)}
    ${action('night',svg(isDark()?'sun':'moon',19),'','icon','title="切换明暗" aria-label="切换明暗"')}${action('legacy',svg('swap',16)+'切回旧版','','old')}</div></div><main class="pane-${tab}">${body}</main></div>`
  }
  function avatar(name){
@@ -63,8 +65,8 @@ const Desk=(()=>{
    const total=sumMinutes(rows),max=Math.max(1,...series),unit=mode==='count'?'节':'小时';
    const seriesJan=months[0].slice(0,4)===end.slice(0,4);
    return `<section class="overview">
-   <div class="between"><h3>授课概览</h3><div class="modes">${action('chart-type','节数','count',mode==='count'?'sel':'')}${action('chart-type','时长','hours',mode==='hours'?'sel':'')}</div></div>
-   <div class="totals"><div><span>上课次数</span><b>${rows.length}</b>节</div><div><span>学生人数</span><b>${new Set(rows.map(r=>r.name)).size}</b>人</div><div title="已知时长，缺少单位的记录不计入"><span>累计时长</span><b>${Math.floor(total/60)}</b>小时 ${total%60?`<b>${total%60}</b>分`:''}</div></div>
+   <div class="between"><h3>授课概览${filters.group?' · '+esc(filters.group):''}</h3><div class="modes">${action('chart-type','节数','count',mode==='count'?'sel':'')}${action('chart-type','时长','hours',mode==='hours'?'sel':'')}</div></div>
+   <div class="totals"><div><span>上课次数</span><b>${rows.length}</b>节</div><div><span>学生人数</span><b>${new Set(rows.map(studentLabel)).size}</b>人</div><div title="已知时长，缺少单位的记录不计入"><span>累计时长</span><b>${Math.floor(total/60)}</b>小时 ${total%60?`<b>${total%60}</b>分`:''}</div></div>
    <div class="spark" aria-label="最近 12 个授课月份">${series.map((n,i)=>{
      const m=months[i],label=(!i||!seriesJan&&m.endsWith('-01'))?m.slice(2,4)+'年'+Number(m.slice(5))+'月':Number(m.slice(5))+'月',desc=m+' · '+n+' '+unit;
      return action('filter-month',`<span class="col" style="height:${Math.max(3,Math.round(n/max*78))}%"><b>${n}</b></span><span class="label">${label}</span>`,m,'datum '+(filters.month?filters.month===m?'hot':'':i===11?'hot':''),`aria-label="${desc}" title="${desc}"`)
@@ -74,11 +76,11 @@ const Desk=(()=>{
    let today=displayTime(Date.now()).slice(0,10);
    const date=state.events.filter(e=>!e.cancelled&&!e.skipped&&!e.missing&&displayTime(e.start).slice(0,10)>=today);
    const first=date.length?displayTime(date[0].start).slice(0,10):today,items=date.filter(e=>displayTime(e.start).startsWith(first));
-   return `<section class="schedule"><div class="between"><h3>${first===today?'今日约课':first.slice(5).replace('-',' / ')+' 约课'} ${badge(items.length)}</h3>${action('tab','查看日历'+svg('go',16),'calendar','link')}</div>
+   return `<section class="schedule"><div class="between"><h3>${first===today?'今日约课':first.slice(5).replace('-',' / ')+' 约课'} ${badge(items.length)}</h3>${action('agenda-jump','查看日历'+svg('go',16),items[0]?.key,'link')}</div>
    <div class="scheduleList">${items.length?items.map(e=>{
     const [s,c]=eventStatus(e);
-    return action('event',`<span class="times"><b>${timeString(e.start)}</b><small>${timeString(e.start+e.minutes*60000)}</small></span><span class="eventName">${esc(e.name||'待匹配学生')}<small>${elapsed(e.minutes)} · 一对一</small></span><span class="tag ${c}">${s}</span>`,e.key,'appointment')
-   }).join(''):`<div class="dayEmpty">${svg('calendar',28)}<span>${state.synced?'暂无后续约课':'还没有同步约课'}</span>${action('tab',state.synced?'查看完整日历':'设置 Google 日历',state.synced?'calendar':'settings','link')}</div>`}</div>
+    return action('event',`<span class="times"><b>${timeString(e.start)}</b><small>${timeString(e.start+e.minutes*60000)}</small></span><span class="eventName">${esc(e.name||'待匹配学生')}<small>${elapsed(e.minutes)} · ${agendaNames[agendaTab(e)]}</small></span><span class="tag ${c}">${s}</span>`,e.key,'appointment')
+   }).join(''):`<div class="dayEmpty">${svg('calendar',28)}<span>暂无后续约课</span>${action('add-booking','手动约课','','link')}</div>`}</div>
    ${alertBox()?action('show-review',svg('review',17)+`<span>${esc((alertText().match(/(\d+)\s*个/)?.[1]||''))} 个项目待提交作品审核</span>`+svg('right',16),'','reviewLine'):action('new',svg('add',16)+'新建上课草稿','','reviewLine plain')}</section>`
  }
  function combined(){
@@ -98,43 +100,45 @@ const Desk=(()=>{
    // Never guess at moved/deleted rows. If the snapshot no longer agrees, use the live page until a full scan.
    const stale=!!(cache.length&&live.total!=null&&(live.total!==cache.length||head.some(r=>!byKey.has(key(r)))));
    const rows=stale?head:head.concat(cache.filter(r=>!used.has(r))).sort((a,b)=>b.start-a.start);
-   return {rows,live,partial:stale||!!(live.total>rows.length)}
+   return {rows:Enrollment.visible(rows),live,partial:stale||!!(live.total>rows.length)}
  }
  function records(){
    const {rows,live,partial}=combined();
    const months=[...new Set(rows.map(r=>monthOf(r.start)))].sort().reverse();
    if(filters.month&&!months.includes(filters.month))filters.month='';
-   const hasFilter=filters.month||filters.course||filters.q;
+   const hasFilter=filters.month||filters.course||filters.group||filters.q;
    const scanned=partial?'当前仅显示教务第 '+(live.page||1)+' 页，点击「同步全部记录」读取所有页':state.scanned?'上次同步 '+displayTime(state.scanned):'教务系统当前记录';
    return `<div class="between head"><div class="pageTitle"><h2>我的上课记录</h2><span class="stamp">${esc(scanned)}</span></div><div class="row">
    ${action('scan',svg('sync',16)+'同步全部记录')}${action('write',svg('add',17)+'填写上课记录','','primary')}</div></div>
-   <div class="overviewGrid">${stats(rows)}${appointments()}</div>
+   <div class="overviewGrid">${stats(filters.group?rows.filter(r=>Enrollment.matches(r.name,filters.group)):rows)}${appointments()}</div>
    <section class="ledger"><div class="between tools"><div class="row ledgerPickBar"><h3>上课明细</h3><span id="hits" role="status" aria-live="polite"></span>
    ${action('ledger-all','全选','','link','title="全选当前筛选结果，包含所有分页"')}${action('ledger-clear','取消选择','','link','hidden')}</div>
    <div class="row queries"><div class="query">${svg('search',16)}<input id="query" type="search" value="${esc(filters.q)}" placeholder="搜索学生、课程或上课内容" aria-label="搜索学生、课程或上课内容"></div>
    <select id="period" aria-label="查找月份">${option('','全部月份',filters.month)}${optList(months,filters.month)}</select>
+   ${Enrollment.filter(filters.group)}
    <select id="subject" aria-label="课程分类">${option('','全部课程',filters.course)}${optList([...new Set(rows.map(r=>r.course).filter(Boolean))],filters.course)}</select>
-   ${action('filters-off','重置','','link',hasFilter?'':'hidden')}${action('ledger-csv',svg('download',16)+'导出','','','title="导出筛选结果"')}</div></div>
+   ${LedgerColumns.tools()}${action('filters-off','重置','','link',hasFilter?'':'hidden')}${action('ledger-csv',svg('download',16)+'导出','','','title="导出筛选结果"')}</div></div>
    <div id="ledgerBody">${ledger(rows,live,partial)}</div></section>`
  }
  let hits=0,results=[];
  const picks=LedgerPicks();
  function ledger(rows,live,partial){
    const q=filters.q.trim().toLowerCase();
-   results=rows.filter(r=>(!filters.month||monthOf(r.start)===filters.month)&&(!filters.course||r.course===filters.course)&&([r.name,r.course,r.content,r.homework,r.type].join(' ').toLowerCase().includes(q)||Pinyin.match(r.name,q)));
+   results=rows.filter(r=>Enrollment.matches(r.name,filters.group)&&(!filters.month||monthOf(r.start)===filters.month)&&(!filters.course||r.course===filters.course)&&([studentLabel(r),r.name,r.course,r.content,r.homework,r.type].join(' ').toLowerCase().includes(q)||Pinyin.match(studentLabel(r),q)));
+   LedgerColumns.orderLessons(results);
    hits=results.length;
-   picks.bind(results,JSON.stringify([owner,q,filters.month,filters.course]));
+   picks.bind(results,JSON.stringify([owner,q,filters.month,filters.course,filters.group]));
    const pages=Math.max(1,Math.ceil(hits/15));filters.page=Math.min(pages,Math.max(1,filters.page));
    list=results.slice((filters.page-1)*15,filters.page*15);
    const nums=Array.from({length:pages},(_,i)=>i+1).filter(n=>n===1||n===pages||Math.abs(n-filters.page)<3);
-   return (list.length?`<div class="grid-scroll"><table class="lessonRows"><thead><tr><th class="pickCell"><label title="全选本页或取消本页选择"><input type="checkbox" id="pickPage" aria-label="全选本页"></label></th><th>学生</th><th>上课时间</th><th>课程</th><th>项目进度</th><th>时长</th><th>上课内容</th><th>操作</th></tr></thead><tbody>${list.map((r,i)=>{
+   return (list.length?`<div class="grid-scroll">${LedgerColumns.header()}<tbody>${list.map((r,i)=>{
     const pct=/^\d+%$/.test(r.progress)?Math.min(100,parseInt(r.progress)):0,dt=displayTime(r.start);
-    return `<tr><td class="pickCell"><label title="选择这条记录，按住 Shift 可连续选择"><input type="checkbox" data-pick-row="${i}" aria-label="选择 ${esc(r.name)} ${dt} 第 ${(filters.page-1)*15+i+1} 条"></label></td><td>${action('lesson-detail',avatar(r.name)+`<b>${esc(r.name)}</b>`,i,'student')}</td>
+    return `<tr><td class="pickCell"><label title="选择这条记录，按住 Shift 可连续选择"><input type="checkbox" data-pick-row="${i}" aria-label="选择 ${esc(studentLabel(r))} ${dt} 第 ${(filters.page-1)*15+i+1} 条"></label></td><td>${action('lesson-detail',avatar(studentLabel(r))+`<b>${esc(studentLabel(r))}</b>`,i,'student',`title="${esc(studentLabel(r))}"`)}</td><td>${Enrollment.tag(studentLabel(r))}</td>
     <td title="北京 ${bj(r.start)} · 洛杉矶 ${ZonedClock.format(r.start,'la')}">${dt.slice(0,10).replaceAll('-','/')}<span class="time">${dt.slice(-5)}</span></td><td>${esc(r.course||'—')}${r.type?`<small class="type">${esc(r.type)}</small>`:''}</td>
     <td><div class="meter ${pct===100?'complete':''}"><span><i style="width:${pct}%"></i></span>${esc(r.progress||'—')}</div></td><td>${esc(r.minutes?elapsed(r.minutes):r.durationRaw||'待核对')}</td>
     <td>${action('lesson-detail',esc(r.content||'查看详情'),i,'feedback',`title="${esc(r.content||'查看详情')}"`)}</td>
-    <td><div class="row smallgap">${enabled(r.edit)?action('row-edit','修改',i,'link'):action('lesson-detail','详情',i,'link')}${action('row-card',svg('card',17),i,'icon',`aria-label="预览${esc(r.name)}打卡图" title="预览打卡图"`)}${action('row-quick',svg('copy',16),i,'icon',`aria-label="复制${esc(r.name)}打卡图" title="复制打卡图"`)}</div></td></tr>`
-   }).join('')}</tbody></table></div>`:empty(q||filters.course||filters.month?'未找到匹配的记录':'暂无记录',action('filters-off','清除筛选','','link')))+
+    <td><div class="row smallgap">${enabled(r.edit)?action('row-edit','修改',i,'link'):action('lesson-detail','详情',i,'link')}${action('row-card',svg('card',17),i,'icon',`aria-label="预览${esc(studentLabel(r))}打卡图" title="预览打卡图"`)}${action('row-quick',svg('copy',16),i,'icon',`aria-label="复制${esc(studentLabel(r))}打卡图" title="复制打卡图"`)}</div></td></tr>`
+   }).join('')}</tbody></table></div>`:empty(q||filters.group||filters.course||filters.month?'未找到匹配的记录':'暂无记录',action('filters-off','清除筛选','','link')))+
    `<div class="between paging"><span>${partial?'当前页 '+rows.length+' 条，教务共 '+(live.total??'—')+' 条':'共 '+hits+' 条记录'}</span><div class="row smallgap">
    ${action('ledger-page',svg('left',15),filters.page-1,'','aria-label="上一页" '+(filters.page===1?'disabled':''))}
    ${nums.map((n,i)=>(i&&nums[i-1]!==n-1?' … ':'')+action('ledger-page',n,n,n===filters.page?'sel':'')).join('')}
@@ -173,9 +177,9 @@ const Desk=(()=>{
    if(id==='query'){
     filters.q=e.target.value;filters.page=1;
     const {rows,live,partial}=combined();
-    $('#ledgerBody').innerHTML=ledger(rows,live,partial);countLabel();
-    $('[data-do="filters-off"]').hidden=!(filters.q||filters.month||filters.course);
-   } else if(id==='period'||id==='subject'){filters[id==='period'?'month':'course']=e.target.value;filters.page=1;render(true)}
+    $('#ledgerBody').innerHTML=ledger(rows,live,partial);LedgerColumns.mount();countLabel();
+    $('[data-do="filters-off"]').hidden=!(filters.q||filters.month||filters.course||filters.group);
+   } else if(['period','subject','classFilter'].includes(id)){filters[{period:'month',subject:'course',classFilter:'group'}[id]]=e.target.value;filters.page=1;render(true)}
  }
  async function detail(i){
    const row=list[i];if(!row)fail('请刷新记录');
@@ -183,7 +187,7 @@ const Desk=(()=>{
    try{r=await LiveRows.withDetails(row)}
    catch(e){r={...row,homework:''};toast(e.message,true)}
    if(task||popup||list[i]!==row||tab!=='records'||row.teacher!==owner)return;
-   pop(r.name+' · '+(r.course||'上课详情'),`<p class="hint">${zoneName(displayZone)} ${displayTime(r.start)}　·　${r.minutes?elapsed(r.minutes):'时长待核对'}　·　${esc(r.progress)}</p>
+   pop(studentLabel(r)+' · '+(r.course||'上课详情'),`<p class="hint">报名班型 · ${esc(Enrollment.group(r.name))}</p><p class="hint">${zoneName(displayZone)} ${displayTime(r.start)}　·　${r.minutes?elapsed(r.minutes):'时长待核对'}　·　${esc(r.progress)}</p>
     ${[['上课内容',r.content],['本次作业',r.homework],['上次完成情况',r.last],['下节安排',r.next],['备注',r.note]].filter(a=>a[1]).map(([k,v])=>`<div class="detailNote"><b>${k}</b><p>${esc(v)}</p></div>`).join('')}
     <div class="row bottom">${action('row-person','学生档案',i)}${enabled(r.edit)?action('row-edit','修改',i):''}<span class="push"></span>${action('row-card','打卡图',i)}${action('row-quick',svg('copy')+'复制打卡图',i,'primary')}</div>`);
  }
@@ -217,7 +221,7 @@ const Desk=(()=>{
  }
  function setLayout(value){
    if(task||popup||!owner||!isMy())return;
-   if(value)mount(ids.includes(tab)?tab:'records');
+   if(value)mount(ids.includes(tab)||isAgenda(tab)?tab:'records');
    else{hideWorkspace();topActions('legacy')}
    preferred=value;GM_setValue(namespace('layout'),value?'new':'old')
  }
@@ -314,6 +318,18 @@ const Desk=(()=>{
    if(k==='show-review')return pop('待审核项目',`<p class="detailNote">${esc(alertText())}</p><div class="row bottom">${action('close','关闭')}${action('review-link','去提交作品','','primary')}</div>`);
    if(k==='review-link')return nativeAction(findButton(alertBox(),'去提交作品'));
    if(k==='chart-type'){mode=v;render(true);return}
+   if(k==='ledger-sort'){
+     const left=$('#ledgerBody .grid-scroll')?.scrollLeft||0;
+     LedgerColumns.sort(v,true);
+     filters.page=1;
+     const {rows,live,partial}=combined();
+     $('#ledgerBody').innerHTML=ledger(rows,live,partial);
+     LedgerColumns.mount();countLabel();
+     const grid=$('#ledgerBody .grid-scroll');
+     if(grid)grid.scrollLeft=left;
+     $('#ledgerBody [data-do="ledger-sort"][data-v="'+v+'"]')?.focus({preventScroll:true});
+     return
+   }
    if(k==='ledger-all'){picks.all();countLabel();return}
    if(k==='ledger-clear'){picks.clear();countLabel();return}
    if(k==='ledger-csv'){const picked=picks.selected();return csv(picked.length?picked:results)}
@@ -330,11 +346,11 @@ const Desk=(()=>{
      if(!fresh?.edit)fail('这条记录的修改入口已变化，请先同步或切回旧版核对。');
      return nativeAction(fresh.edit)
    }
-   if(k==='row-person'){closePopup();tab='board';Object.assign(view,{student:row.name,q:'',month:'',course:'',flag:false});render();return}
+   if(k==='row-person'){closePopup();tab='board';Object.assign(view,{student:studentLabel(row),q:'',month:'',course:'',group:'',flag:false});render();return}
    if(k==='row-card'){if(popup)closePopup();return previewLesson(row)}
    if(k==='row-quick')return copyLesson(row)
  }
  root.addEventListener('click',checkRow);
- const actions=new Set(['legacy','write','site-link','show-review','review-link','chart-type','ledger-all','ledger-clear','ledger-csv','filters-off','ledger-page','filter-month','lesson-detail','row-person','row-edit','row-card','row-quick']);
+ const actions=new Set(['legacy','write','site-link','show-review','review-link','chart-type','ledger-sort','ledger-all','ledger-clear','ledger-csv','filters-off','ledger-page','filter-month','lesson-detail','row-person','row-edit','row-card','row-quick']);
  return {shell,dateLabel,records,filter,countLabel,update,open,run,actions,paintSiteNight,active:()=>modern,restore:hideWorkspace}
 })();

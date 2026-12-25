@@ -48,7 +48,7 @@ test('工作台页头切换更新当地日期、星期与上课明细的跨月�
     assert.equal(a.active(),z);
     assert.equal(a.$('.roof time').textContent.replace(/\s/g,''),label);
     assert.deepEqual(a.all('#period option').map(x=>x.value),['',month]);
-    const cell=a.$('.lessonRows tbody tr td:nth-child(3)');
+    const cell=a.$('.lessonRows tbody tr td[data-column="date"]');
     assert.ok(cell.textContent.includes(date));
     assert.equal(cell.querySelector('.time').textContent,time);
     assert.equal(a.storage.get(key(teacher)),initial);
@@ -65,14 +65,14 @@ test('工作台页头切换更新当地日期、星期与上课明细的跨月�
 });
 test('跨月约课跟随当地日期移动，本月、上月、下月及预约详情使用同一时区',t=>{
   const a=open(t);
-  a.tab('calendar');
+  a.tab('calendar');a.click('.agendaSwitch [data-v="imports"]');
   const heading=()=>a.$('main .filters h3').textContent.replace(/\s/g,'');
-  const slots=()=>a.all('.calendarGrid [data-do="event"]').map(el=>[el.closest('.day').querySelector('[data-do="add-on"]').dataset.v,el.textContent]);
+  const slots=()=>a.all('.calendarGrid [data-do="event"]').map(el=>[el.closest('.day').dataset.date,el.textContent]);
   assert.equal(heading(),'2026年7月');
   assert.deepEqual(slots(),[['2026-07-01','13:20 跨月预约'],['2026-07-01','15:05 次日预约']]);
   a.zone('la');
   assert.equal(heading(),'2026年6月');
-  assert.equal(a.$('.calendarGrid .today [data-do="add-on"]').dataset.v,'2026-06-30');
+  assert.equal(a.$('.calendarGrid .today').dataset.date,'2026-06-30');
   assert.deepEqual(slots(),[['2026-06-30','22:20 跨月预约']]);
   a.click('.calendarGrid [data-do="event"][data-v="early"]');
   assert.match(a.$('#pop').textContent,/2026-06-30 22:20/);
@@ -92,7 +92,7 @@ test('跨月约课跟随当地日期移动，本月、上月、下月及预约�
 });
 test('按洛杉矶本月批量建稿只纳入当地月份内的预约，保持原始 UTC',t=>{
   const a=open(t);
-  a.zone('la');a.tab('calendar');a.click('[data-do="make-month"]');
+  a.zone('la');a.tab('calendar');a.click('.agendaSwitch [data-v="imports"]');a.click('[data-do="make-month"]');
   const data=a.state();
   assert.deepEqual(data.events,events);
   assert.deepEqual(data.drafts.map(d=>[d.eventKey,d.start,d.status]),[['early',events[0].start,'draft']]);
@@ -144,5 +144,73 @@ test('设置页切换时区不丢失未保存的课程模板',t=>{
   a.zone('la');
   assert.equal(a.$('main [name="content"]'),field);
   assert.equal(field.value,'仅在编辑框中保留的临时内容');
+  assert.equal(a.storage.get(key(teacher)),initial);
+});
+const autoSwitch='[data-do="auto-zone"]';
+function changeSystem(a,id){
+  const Real=Intl.DateTimeFormat;
+  a.w.Intl.DateTimeFormat=function(locale,opts){
+    return opts?.timeZone?new Real(locale,opts):{resolvedOptions:()=>({timeZone:id})}
+  };
+  a.w.dispatchEvent(new a.w.Event('focus'));
+}
+test('默认不跟随，开关按老师保存，关闭后恢复原手动时区，不影响正在填写的模板和课程',t=>{
+  const a=open(t);
+  a.tab('settings');
+  const field=a.$('main [name="content"]');
+  field.value='临时模板';
+  changeSystem(a,'America/Los_Angeles');
+  assert.equal(a.$(autoSwitch).getAttribute('aria-checked'),'false');
+  assert.equal(a.active(),'bj');
+  a.click(autoSwitch);
+  assert.equal(a.active(),'la');
+  assert.match(a.$('#zone-status').textContent,/自动.*洛杉矶/);
+  assert.equal(a.$(autoSwitch).getAttribute('aria-checked'),'true');
+  const b=open(t,{storage:a.storage});
+  changeSystem(b,'America/Los_Angeles');
+  assert.equal(b.active(),'la');
+  const c=open(t,{storage:a.storage,name:other});
+  changeSystem(c,'America/Los_Angeles');
+  assert.equal(c.active(),'bj');
+  a.click(autoSwitch);
+  assert.equal(a.active(),'bj');
+  assert.equal(a.$('main [name="content"]').value,'临时模板');
+  assert.equal(a.storage.get(key(teacher)),initial);
+});
+test('自动模式随系统东八区、西海岸、美东跨月，手动切换会退出自动，识别失败回退',t=>{
+  const a=open(t);
+  changeSystem(a,'Asia/Shanghai');
+  a.tab('settings');a.click(autoSwitch);a.tab('calendar');
+  changeSystem(a,'America/Los_Angeles');
+  assert.equal(a.$('.calendarGrid .today').dataset.date,'2026-06-30');
+  changeSystem(a,'America/New_York');
+  assert.equal(a.active(),'America/New_York');
+  assert.equal(a.$('.calendarGrid .today').dataset.date,'2026-07-01');
+  changeSystem(a,undefined);
+  assert.equal(a.active(),'bj');
+  a.tab('settings');
+  assert.match(a.$('#zone-status').textContent,/未识别/);
+  changeSystem(a,'Asia/Shanghai');
+  a.zone('la');
+  assert.equal(a.$(autoSwitch).getAttribute('aria-checked'),'false');
+  changeSystem(a,'America/New_York');
+  assert.equal(a.active(),'la');
+  assert.equal(a.storage.get(key(teacher)),initial);
+});
+test('手动预约新表单跟随自动时区，编辑中保持时区，切换仅影响此表单',t=>{
+  const a=open(t);
+  changeSystem(a,'America/Los_Angeles');
+  a.tab('settings');a.click(autoSwitch);a.tab('calendar');
+  a.click('[data-do="add-booking"]');
+  const zone=a.$('#plan-zone');
+  assert.equal(zone.value,'la');
+  changeSystem(a,'America/New_York');
+  assert.equal(zone.value,'la');
+  zone.value='bj';zone.dispatchEvent(new a.w.Event('change',{bubbles:true}));
+  assert.equal(a.active(),'la');
+  a.click('#pop [data-do="close"]');
+  changeSystem(a,'America/New_York');
+  a.click('[data-do="add-booking"]');
+  assert.equal(a.$('#plan-zone').value,'America/New_York');
   assert.equal(a.storage.get(key(teacher)),initial);
 });

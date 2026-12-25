@@ -6,32 +6,76 @@ const LessonTime=(()=>{
  const other=z=>z==='bj'?'la':'bj';
  const localValue=(ms,z)=>ZonedClock.format(ms,z).replace(' ','T');
  const floorMinute=ms=>Number.isFinite(ms)?Math.floor(ms/60000)*60000:null;
+ let automatic=false,unavailable=false,nextCheck=0;
+ const manual=()=>owner&&GM_getValue(namespace('timezone'),'bj')==='la'?'la':'bj';
+ const enabled=()=>!!owner&&GM_getValue(namespace('auto-zone'),'off')==='on';
+ function resolve(){
+   const detected=automatic?ZonedClock.system():null;
+   unavailable=automatic&&!detected;
+   nextCheck=Date.now()+60000;
+   return detected||manual()
+ }
  function loadPreference(){
-   displayZone=owner&&GM_getValue(namespace('timezone'),'bj')==='la'?'la':'bj';
-   agendaMonth=monthOf(Date.now())
+   automatic=enabled();
+   displayZone=resolve();
+   agendaViews=makeViews()
+ }
+ function status(){
+   return (unavailable?'未识别系统时区，暂用':automatic?'自动 · ':'手动 · ')+zoneName(displayZone)
+ }
+ function settings(){
+   return `<section class="sect zonePref"><div class="between"><h3 id="auto-zone-label">自动跟随系统时区</h3>
+     <button type="button" role="switch" class="daySwitch" data-do="auto-zone" aria-checked="${automatic}" aria-labelledby="auto-zone-label" aria-describedby="zone-status"></button></div>
+     <span class="subtle" role="status" id="zone-status">${esc(status())}</span>
+     <p class="hint">开启后，课表和新预约跟随电脑时区。已约课程时间不变。顶部手选其他时区会关闭自动跟随。</p></section>`
+ }
+ function toggle(){
+   ensureOwner();
+   GM_setValue(namespace('auto-zone'),automatic?'off':'on');
+   automatic=!automatic;
+   apply(resolve(),true)
+ }
+ function syncZone(force=false){
+   if(!owner||document.hidden||task||popup||site?.blocked()||!force&&Date.now()<nextCheck)return;
+   const prev=automatic,failed=unavailable;
+   automatic=enabled();
+   const z=resolve();
+   apply(z,prev!==automatic||failed!==unavailable)
  }
  function choose(z){
    if(!['bj','la'].includes(z)||z===displayZone||task)return;
    ensureOwner();
-   const now=Date.now(),current=agendaMonth===monthOf(now);
    GM_setValue(namespace('timezone'),z);
+   if(automatic)GM_setValue(namespace('auto-zone'),'off');
+   automatic=unavailable=false;
+   apply(z,true)
+ }
+ function apply(z,changed){
+   if(z===displayZone&&!changed)return;
+   const now=Date.now(),current=Object.values(agendaViews).filter(v=>v.month===monthOf(now));
    displayZone=z;
-   if(current)agendaMonth=monthOf(now);
-   if(site&&site.teacher===owner)site.editor.switchTo(z);
+   for(const view of current)view.month=monthOf(now);
+   if(site&&site.teacher===owner&&!site.blocked())site.editor.switchTo(z);
    if(!$('#app').hidden){
      if(tab==='settings'){
-       // Do not replace the inputs while the teacher is changing templates.
-       const bar=$('.roof .dateLabel');
+       // Leave unsaved calendar rules and lesson templates intact.
+       const bar=$('.roof .dateLabel'),group=$('#app .zone-switch');
        if(bar)bar.innerHTML=Desk.dateLabel();
-       else paintButtons($('#app'),z)
+       else if(group)group.outerHTML=buttons(true);
+       $('#app [data-do="auto-zone"]')?.setAttribute('aria-checked',String(automatic));
+       const note=$('#zone-status');if(note)note.textContent=status()
      }else render(true)
    }
  }
+ function zones(){return [...new Set(['bj','la',displayZone])]}
  function buttons(header=false){
-   return `<div class="zone-switch" role="group" aria-label="切换时区">${['bj','la'].map(z=>
-    `<button type="button" data-zone="${z}" ${header?'data-do="timezone" data-v="'+z+'"':''} aria-pressed="${displayZone===z}" title="${z==='bj'?'中国 · 北京':'美国 · 洛杉矶，自动切换夏令时'}">${zoneName(z)}</button>`
-   ).join('')}</div>`
+   return `<div class="zone-switch" role="group" aria-label="切换时区">${zones().map(z=>{
+     const active=displayZone===z;
+     const title=header&&automatic?(active?status():'切换至'+zoneName(z)+'并关闭自动跟随'):z==='bj'?'中国 · 北京':z==='la'?'美国 · 洛杉矶，自动切换夏令时':z;
+     return `<button type="button" data-zone="${z}" ${header?'data-do="timezone" data-v="'+z+'"':''} aria-pressed="${active}" title="${esc(title)}">${header&&automatic&&active?(unavailable?'暂用 · ':'自动 · '):''}${esc(zoneName(z))}</button>`
+   }).join('')}</div>`
  }
+
  function paintButtons(wrap,z){
    for(const b of wrap.querySelectorAll('[data-zone]'))b.setAttribute('aria-pressed',String(b.dataset.zone===z))
  }
@@ -46,6 +90,7 @@ const LessonTime=(()=>{
  }
  function hint(ms,z){
    if(!Number.isFinite(ms))return '';
+   if(z!=='bj'&&z!=='la')return '北京 '+bj(ms);
    const dst=ZonedClock.offsetMinutes(ms,'la')===-420?'夏令时':'冬令时';
    const zone=other(z);
    return (zone==='la'?'洛杉矶':'北京')+' '+ZonedClock.format(ms,zone).replaceAll('-','/')+' · '+(zone==='la'?'': '洛杉矶')+dst
@@ -59,15 +104,15 @@ const LessonTime=(()=>{
      if(possible.length===1)known=possible[0];
      else if(!possible.includes(known))known=null;
      reason=!value?'请填写完整的上课时间':!possible.length?
-       (zone==='la'?'洛杉矶夏令时跳过了这个时间，请重新选择':'日期或时间无效'):
+       (zone!=='bj'?'当地时钟跳过了这个时间，请重新选择':'日期或时间无效'):
        known===null?'这个时间出现两次，请选择夏令时或冬令时':'';
      foldBox.hidden=possible.length!==2;
      if(!foldBox.hidden){
-       if(fold.dataset.for!==value){
+       if(fold.dataset.for!==zone+value){
          fold.innerHTML='<option value="">请选择对应的北京时间</option>'+possible.map(ms=>
-           `<option value="${ms}">${ZonedClock.offsetMinutes(ms,zone)===-420?'夏令时 PDT':'冬令时 PST'} · 北京 ${bj(ms)}</option>`
+           `<option value="${ms}">${zone!=='la'?(ms===possible[0]?'第一次':'第二次'):ZonedClock.offsetMinutes(ms,zone)===-420?'夏令时 PDT':'冬令时 PST'} · 北京 ${bj(ms)}</option>`
          ).join('');
-         fold.dataset.for=value
+         fold.dataset.for=zone+value
        }
        fold.value=known===null?'':String(known)
      }
@@ -102,7 +147,7 @@ const LessonTime=(()=>{
        e.preventDefault();e.stopPropagation();
        const target=button.dataset.zone;
        if(zone===target)return;
-       try{ensureOwner();switchTo(target);if(zone===target)choose(target)}
+       try{ensureOwner();switchTo(target);if(zone===target&&!automatic)choose(target)}
        catch(err){toast(err.message,true)}
      })
    }
@@ -111,9 +156,10 @@ const LessonTime=(()=>{
      const ms=read();if(ms===null)fail(reason);return ms
    }}
  }
- function draft(container,start,eventTime){
+ function draft(container,start,eventTime,onChange){
    const box=container.querySelector('.zone-field');
    const clock=editor(box,start,()=>{
+     onChange?.();
      const label=$('#event-clock');
      if(label)label.textContent=zoneName(clock.zone)+' '+ZonedClock.format(eventTime,clock.zone)
    });
@@ -242,5 +288,5 @@ const LessonTime=(()=>{
    else site.sync(info)
  }
  function check(){site?.check()}
- return {buttons,loadPreference,choose,draft,draftValue,setDraft,field,refresh,check,pending:()=>!!site?.blocked()}
+ return {settings,toggle,syncZone,formChoice:z=>{if(!automatic)choose(z)},zones,switchDraft:(input,z)=>drafts.get(input).switchTo(z),draftZone:input=>drafts.get(input).zone,buttons,loadPreference,choose,draft,draftValue,setDraft,field,refresh,check,pending:()=>!!site?.blocked()}
 })();

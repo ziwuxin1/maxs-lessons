@@ -85,10 +85,7 @@
 .ledger .empty{border:0}
 .ledger .lessonRows{text-align:left;width:100%;font-size:13px}
 .lessonRows th{font-weight:500;background:color-mix(in srgb,var(--soft) 68%,var(--panel));font-size:12px;border-radius:0;border-block:1px solid var(--line);padding:11px 13px}
-.lessonRows td:first-child,.lessonRows th:first-child{padding-left:24px}
-.lessonRows td:last-child,.lessonRows th:last-child{padding-right:24px;width:1%}
 .lessonRows td{height:57px;padding:9px 13px}
-.lessonRows td:nth-child(7){width:27%;min-width:164px;max-width:0}
 .lessonRows .student{background:none;border:0;margin:0;padding:2px 0;gap:11px}
 .lessonRows .student b{font-size:14px;font-weight:590}
 .initial{flex-shrink:0;display:inline-grid;place-items:center;vertical-align:middle;font-weight:650;width:31px;height:31px;border-radius:50%;font-size:13px;background:color-mix(in srgb,currentColor 12%,var(--panel));color:var(--accent)}
@@ -120,9 +117,6 @@
  .overviewGrid{grid-template-columns:minmax(0,1.72fr) minmax(315px,1fr);gap:15px}
  .overviewGrid section{padding:17px 20px}
  .lessonRows td,.lessonRows th{padding-inline:9px}
- .lessonRows td:first-child,.lessonRows th:first-child{padding-left:18px}
- .lessonRows td:last-child,.lessonRows th:last-child{padding-right:12px}
- .lessonRows td:nth-child(7){width:19%}
  .lessonRows .type,.lessonRows .time{display:block;width:max-content;margin:2px 0 0}
  .totals>div{min-width:25%;padding-right:20px}
  .totals>div+div{padding-left:27px}
@@ -140,7 +134,6 @@
  .queries{gap:6px}
  .queries input{width:215px}
  .queries select{min-width:0}
- .lessonRows td:nth-child(7){min-width:125px}
  .stamp{display:none}
  .profile{gap:6px;padding:14px 4px}
 }
@@ -209,8 +202,6 @@
 }
 @media print{#app.workspace{display:block;height:auto;overflow:visible}.workspace aside,.roof{display:none}}
 .lessonRows .row button{flex:none;white-space:nowrap}
-.lessonRows td:last-child,.lessonRows th:last-child{min-width:148px}
-.lessonRows td:last-child>.row{min-width:112px}
 .workspace .modes button{min-width:48px}
 @media(min-width:1800px){
  #app.workspace{--width:2120px;--side:clamp(222px,11.5vw,280px);--edge:clamp(44px,3.25vw,90px)}
@@ -223,10 +214,8 @@
  .workspace .overviewGrid{gap:22px}
  .workspace .meter{font-size:13px}
  .workspace .totals b{font-size:31px}
- .workspace .lessonRows td:nth-child(7){width:30%}
 }
 @media(max-width:570px){.roofActions button.online{display:none}}
-.lessonRows .pickCell:first-child{width:1%;padding-block:0;padding-inline:14px 0}
 .lessonRows .pickCell label{display:grid;place-items:center;width:32px;min-height:38px;cursor:pointer;user-select:none}
 .lessonRows .pickCell input{appearance:none;display:grid;place-content:center;box-sizing:border-box;margin:0;padding:0;width:16px;height:16px;border-radius:4px;border:1.4px solid color-mix(in srgb,var(--muted) 70%,var(--line));background:transparent;cursor:pointer}
 .lessonRows .pickCell label:hover input{border-color:var(--accent);box-shadow:0 0 0 3px var(--trans)}
@@ -242,3 +231,378 @@
 .tools #hits.picked{color:var(--accent);font-weight:600}
 @media(max-width:1150px){.lessonRows .pickCell:first-child{padding-inline:6px 0}.ledgerPickBar{gap:6px}.ledger .ledgerPickBar .link{padding:4px 5px;font-size:12px}}
 @media(forced-colors:active){.lessonRows .pickCell input{appearance:auto}}
+
+/* The class tag is separate from the button that opens the lesson. */
+button.classTag{
+  --tone:var(--accent);margin-left:9px;padding:3px 8px;font-size:12px;font-weight:550;
+  border:1px solid transparent;border-radius:6px;color:var(--tone);vertical-align:middle;
+  background:color-mix(in srgb,var(--tone) 9%,var(--panel));
+}
+button.classTag:hover:not(:disabled){border-color:var(--tone);color:var(--tone);background:var(--panel)}
+button.classTone1{--tone:var(--good)}
+button.classTone2{--tone:color-mix(in srgb,#9354ed 72%,var(--text))}
+button.classTone3{--tone:color-mix(in srgb,#0581a0 70%,var(--text))}
+button.classTone4{--tone:var(--warn)}
+button.classTone5{--tone:var(--muted);border:1px dashed var(--line);background:var(--panel)}
+button.classToneCustom{--tone:color-mix(in srgb,#bd4776 69%,var(--text))}
+#classFilter{max-width:155px}
+.classTabs{margin-bottom:15px;gap:7px}
+.classTabs button{padding:7px 11px;color:var(--muted);font-weight:500}
+.classTabs button.sel{border-color:var(--accent);color:var(--accent);font-weight:650}
+.classTabs b{font-size:12px;background:var(--soft);border-radius:5px;padding:1px 5px}
+.classTabs .sel b{background:var(--accent);color:var(--ink)}
+.classRoster{margin-top:14px;max-height:46vh;overflow:auto}
+label.classRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-direction:row;color:var(--text);font-size:14px;padding:9px 2px;border-bottom:1px solid var(--line);margin:0}
+.classRow span{overflow-wrap:anywhere}
+.classRow small{margin-left:8px}
+.classRow select{width:min(46%,210px);flex-shrink:0;padding:7px 10px;font-size:13px}
+.addClass{margin-top:14px}
+.addClass input{flex:1}
+@media(max-width:1360px){
+  .lessonRows .classTag,.matrix .classTag,.details .classTag{display:block;margin:3px 0 0}
+}
+
+.hiddenRoster{margin-top:12px;color:var(--muted)}.hiddenRoster summary{cursor:pointer}.hiddenRoster label.inline,#pop label.inline:has([data-hide-name]){display:flex;margin:10px 0;gap:6px}
+
+.bookPreview{border:1px solid var(--line);border-radius:10px;padding:12px 15px;background:var(--soft);line-height:1.8;font-variant-numeric:tabular-nums}
+.bookPreview.warn{border-color:currentColor}
+.box>.bookPreview,.reviewField,.phoneSetup,.detailNote{margin:15px 0}
+.phoneSetup{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.phoneSetup img{width:194px;max-width:100%;border:1px solid var(--line);border-radius:12px}
+.phoneSetup div{flex:1 1 230px}
+.phoneSetup p,.reviewField p,.detailNote p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 11px;line-height:1.65;color:var(--muted)}
+.protonLink{color:var(--accent);text-decoration:none}
+.phoneStatus{display:inline-block;margin-left:5px;color:var(--accent)}
+.copyNotice{width:100%;min-height:96px}
+.dayTools{gap:5px}.dayTools .draftDay{opacity:0}.day:hover .draftDay,.day:focus-within .draftDay{opacity:1}
+.event.teacherBooking small{float:right;color:inherit;font-size:10px;margin:2px 0 0 4px;border:1px solid currentColor;padding:0 3px;border-radius:4px}
+.bookStudent{margin-left:8px;font-size:12px}
+#booking textarea{min-height:64px}
+
+/* Each source has a dedicated page. Status colors stay consistent across sources. */
+.agendaTitle{gap:15px}.agendaTitle .agendaSwitch{border:1px solid var(--line)}
+.agendaHead .agendaTitle .agendaSwitch button{padding:3px 9px;min-height:0}
+.agendaCaption{display:flex;gap:10px;margin-top:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.agendaCaption i{height:12px;width:1px;background:var(--line)}
+.agendaCaption .phoneStatus{margin:0;color:inherit}
+.syncWarning{margin:-6px 0 14px}
+.agendaPanel{background:var(--panel);border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 3px 10px #13294b04}
+.agendaToolbar.filters{margin:0;padding:15px 20px}
+.agendaToolbar h3{font-size:17px;min-width:112px;text-align:center}
+.monthNav{gap:5px}
+.monthNav button{font-size:12px;padding:7px 13px}
+.monthNav button.icon{padding:6px}
+.agendaTotal{font-size:13px;color:var(--muted);margin-left:11px;padding-left:16px;border-left:1px solid var(--line)}
+.agendaTools{gap:18px}.agendaTools .link{font-weight:500}.agendaToolbar .modes button{padding:7px 14px;font-size:13px;border-radius:7px}
+.agendaPanel .grid-scroll{margin:0}
+.agendaPanel .calendarGrid{border-radius:0;border-width:1px 0 0;min-width:675px}
+.agendaPanel .dow{font-size:13px;font-weight:550;padding:10px;background:var(--soft)}
+.agendaPanel .day{padding:7px 9px 11px;min-height:clamp(90px,calc((100dvh - 370px)/5),150px)}
+.agendaPanel .day.weekend:not(.off){background:color-mix(in srgb,var(--soft) 46%,var(--panel))}
+.agendaPanel .weekend .dayNumber,.agendaPanel .dow.weekend{color:var(--accent)}
+.agendaPanel .day.off .dayNumber{color:var(--muted);opacity:.65}
+.dayNumber,.dayTools .bookDay{width:27px;height:27px;display:inline-grid;place-items:center;border-radius:50%;font-size:13px;font-weight:550}
+.agendaPanel .day.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.agendaPanel .today .dayNumber{background:var(--accent);color:var(--ink)}
+.dayTools .bookDay{color:var(--muted)}.dayTools .bookDay:hover{color:var(--accent)}
+.agendaPanel .day:hover .bookDay{background:var(--trans);color:var(--accent)}
+.agendaPanel .event{border-radius:6px;box-shadow:inset 3px 0 currentColor;padding-left:10px;font-weight:550}
+.agendaPanel .event.skipped{box-shadow:none}
+.agendaPanel .event:hover{outline:1px solid currentColor}
+.agendaPanel .event small{display:block;float:none;overflow:hidden;text-overflow:ellipsis;border:0;margin:3px 0 0;padding:0;font-size:11px;opacity:.9}
+.agendaFoot{padding:15px 21px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+.keyDots{gap:17px}.keyDots span:before{display:inline-block;content:'';width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}.keyDots span:first-child:before{background:var(--accent)}
+.agendaItem{width:100%;display:grid;grid-template-columns:110px 135px minmax(130px,1fr) minmax(140px,1.4fr) 88px 17px;gap:12px;text-align:left;border-radius:0;border:0;border-top:1px solid var(--line);padding:17px 24px;color:var(--muted);font-weight:450}
+.agendaItem>*{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.agendaItem b,.agendaItem time{color:var(--text);font-size:14px}
+.agendaItem .agendaState{color:var(--accent);justify-self:end}
+.agendaItem.skipped :is(time,b){text-decoration:line-through;color:var(--muted)}
+.agendaItem.skipped .agendaState{color:var(--muted)}.agendaItem.held .agendaState{color:var(--warn)}.agendaItem.sent .agendaState{color:var(--good)}
+@media(max-width:1200px){.agendaPanel .day{padding:6px}.agendaPanel .event{font-size:12px}.agendaToolbar.filters{padding:12px}.agendaTools{gap:10px}}
+@media(max-width:810px){.agendaItem{grid-template-columns:1fr 1.2fr 1fr;padding:13px;gap:7px}.agendaItem svg{display:none}.agendaItem b{grid-row:1;grid-column:1}.agendaItem .agendaState{grid-row:1;grid-column:3}.agendaItem time{grid-row:2;grid-column:2/4}.agendaItem span:first-child{grid-row:2}.agendaTotal{font-size:12px;margin-left:4px;padding-left:10px}.agendaToolbar h3{min-width:96px}.agendaFoot{padding:12px}}
+
+
+
+.box.bookingBox{width:min(750px,96vw);padding:19px 28px 20px;max-height:95dvh;border-radius:12px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.bookingBox h4{font-size:14px;font-weight:660;margin:0 0 10px}
+.bookingBox>.hint{margin-top:0}
+#booking{font-size:13px}
+#booking .bookingWho{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:end;margin:13px 0 4px}
+.bookingWho select,.pickerMount,.pickerMount input,#student-current,.pickerWait{height:39px;width:100%;min-width:0;font-size:14px}
+.studentSlot{min-width:0}
+#student-source{padding:0;font-size:12px;font-weight:500}
+.pickerMount{position:relative;margin-top:5px}
+#student-current,.pickerWait{display:block;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap;font-weight:450}
+.pickerWait{padding:10px 12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:13px}
+.nativeStudents{display:block;visibility:hidden;position:absolute;left:-5px;top:0;z-index:5;width:calc(100% + 10px);height:365px;border:0;background:transparent;clip-path:inset(0 0 calc(100% - 40px));color-scheme:light}
+.nativeStudents.ready{visibility:visible}.nativeStudents.expanded{clip-path:none}
+.planBlock,#single-time{margin-top:19px}
+.planBlock button,.planBlock select,.planBlock input:not([type=radio]){border-radius:5px;font-size:13px;padding:7px 11px}
+.planBlock input[type=radio]{accent-color:var(--accent);height:15px;width:15px;margin:0}
+.planBlock .durationChoices{display:inline-flex;flex-wrap:wrap}
+.durationChoices button{border-radius:0;margin-left:-1px;color:var(--muted);font-size:13px;font-weight:450;padding:7px 14px}
+.durationChoices button:first-child{border-radius:5px 0 0 5px;margin-left:0}
+.durationChoices button:last-child{border-radius:0 5px 5px 0}
+.durationChoices button[aria-pressed=true]{position:relative;background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:650}
+#custom-duration input{width:82px}
+.planTypes{gap:20px;margin:0 0 10px}.planTypes label{cursor:pointer}
+#plan-dates{gap:14px}#plan-dates label{gap:8px;white-space:nowrap}#plan-dates select{width:auto;margin:0}#custom-duration{white-space:nowrap}
+#weekly-plan h4{margin:0}
+#weekly-plan .hint{margin:0 0 8px}
+#plan-zone{border-color:transparent;padding:5px 4px;color:var(--muted);background-color:var(--panel)}
+.weeklyRow{border-bottom:1px solid var(--line)}
+.dayLine{gap:9px;flex-wrap:nowrap;min-height:52px}
+:is(.dayLine,.zonePref) .daySwitch{position:relative;border:0;border-radius:16px;background:color-mix(in srgb,var(--muted) 46%,var(--panel));padding:0;height:16px;width:30px;flex:none;margin-right:14px}
+.daySwitch:after{content:"";position:absolute;left:2px;top:2px;height:12px;width:12px;border-radius:50%;background:white;box-shadow:0 1px 2px #0002;transition:transform .14s}
+:is(.dayLine,.zonePref) .daySwitch[aria-checked=true]{background:#07864b}
+:is(.dayLine,.zonePref) .daySwitch[aria-checked=true]:after{transform:translateX(14px)}
+.dayLine .dayLabel{display:grid;gap:2px;justify-content:start;text-align:left;line-height:1.45;padding:6px 0;flex:1;border:none;white-space:normal;background:none}
+.dayLine .dayLabel:disabled{opacity:1;cursor:default}
+.dayLabel b{font-size:13px;font-weight:600}.dayLabel span{color:var(--muted);font-size:12px;font-weight:450}
+.dayLine .icon{padding:7px}.dayLine .icon:disabled{opacity:.3}
+.planEditor{padding:6px 0 14px 52px;display:grid;gap:10px}.planEditor select{min-width:100px}.planEditor .link{padding:5px 0}
+.endTime{color:var(--muted);padding:7px 14px;border-radius:5px;background:var(--soft)}
+.bookingNote{margin-top:16px;color:var(--muted)}
+.bookingNote summary{cursor:pointer;color:var(--accent)}
+#book-note{width:100%;margin-top:8px}
+.bookingBox .bookingBottom{bottom:-20px;padding:13px 0 0;margin-top:15px;z-index:2}
+#book-preview{flex:1 1 250px;font-size:12px;line-height:1.65}
+#single-time>.zone-field{flex:1 1 275px}
+@media(max-width:650px){.box.bookingBox{padding:16px}.bookingBox .bookingBottom{bottom:-16px}#booking .bookingWho{grid-template-columns:1fr}.planEditor{padding-left:0}.durationChoices button{font-size:12px;padding:7px}:is(.dayLine,.zonePref) .daySwitch{margin-right:4px}.dayLine{gap:5px}}
+
+
+
+/* Match the teaching portal's student selector in the adjacent column. */
+.courseSlot{min-width:0}
+.coursePicker{position:relative;margin-top:5px;margin-bottom:1px;}
+.coursePicker #course-search,.pickerMount #book-name,.pickerMount #student-current{height:37px;width:100%;padding:0 12px;border-radius:4px;border:1px solid var(--line);font:400 14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+.coursePicker #course-search{padding-right:32px;border-color:var(--picker-line);color:var(--picker-text);cursor:pointer;outline:none}
+.coursePicker #course-search:focus,.pickerMount #book-name:focus{border-color:var(--picker-active,var(--accent));outline:none}
+.coursePicker #course-search[aria-expanded=true]{cursor:text}
+.coursePicker #course-search::placeholder{color:var(--muted);opacity:.7}
+.courseChevron{position:absolute;right:14px;top:13px;width:8px;height:8px;transform:rotate(45deg);border:solid var(--muted);border-width:0 1px 1px 0;opacity:.72;pointer-events:none}
+[aria-expanded=true]+.courseChevron{transform:rotate(225deg);top:17px}
+.coursePopup{position:absolute;z-index:8;top:calc(100% + 12px);left:0;right:0;border:1px solid var(--line);border-radius:4px;background:var(--panel);box-shadow:var(--picker-shadow)}
+.coursePopup:before{content:"";position:absolute;top:-6px;left:calc(50% - 5px);width:10px;height:10px;transform:rotate(45deg);border:solid var(--line);border-width:1px 0 0 1px;background:var(--panel)}
+#course-list{position:relative;max-height:min(260px,42vh);padding:6px 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--picker-scroll)}
+#course-list [role=option],.courseEmpty{height:34px;line-height:34px;padding:0 20px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;cursor:pointer;font-size:14px;font-weight:400;color:var(--picker-text)}
+#course-list .over{background:var(--soft)}
+#course-list [aria-selected=true]{color:var(--picker-active);font-weight:600}
+.courseEmpty{text-align:center;color:var(--muted);cursor:default}
+
+/* Native selectable controls keep the browser's focus, type-ahead and trusted change events. */
+:host{
+ --picker-line:color-mix(in srgb,var(--muted) 19%,var(--panel));
+ --picker-active:var(--accent);
+ --picker-text:color-mix(in srgb,var(--text) 70%,var(--muted));
+ --picker-shadow:0 2px 12px #13284b1f;
+ --picker-scroll:color-mix(in srgb,var(--muted) 32%,transparent) transparent
+}
+:host(.dark){--picker-shadow:0 3px 16px #0006}
+:where(#pop,#app) select:not([hidden]),#booking #plan-zone,#booking .planBlock select,.workspace .queries select,#pop .zone-field select,.pickerMount #book-name,.pickerMount #student-current{
+ border-radius:4px;border:1px solid var(--picker-line);background-color:var(--panel);color:var(--picker-text);font-weight:400;
+ transition:border-color .15s
+}
+#app select:not(:disabled):hover,#pop select:not(:disabled):hover,.coursePicker #course-search:hover:not(:focus){border-color:color-mix(in srgb,var(--muted) 37%,var(--panel))}
+#app select:focus,#pop select:focus,#pop #plan-zone:focus,#app select:focus:hover,#pop select:focus:hover{outline:none;border-color:var(--picker-active)}
+#pop .formgrid select,#pop .zone-field select{min-height:37px;font-size:14px}
+#pop #plan-zone{padding:6px 10px}
+#pop #plan-count select{min-width:85px}
+#pop .planEditor select{min-width:110px}
+@supports (appearance:base-select) and selector(::picker(select)){
+ :is(#app,#pop) select:not([hidden]):not([multiple]),select::picker(select){appearance:base-select}
+ :is(#app,#pop) select:not([hidden]):not([multiple]){display:inline-flex;align-items:center;gap:12px;justify-content:space-between;vertical-align:middle;white-space:nowrap}
+ #pop .formgrid label:not(.inline)>select:not([hidden]){display:flex}
+ select::picker-icon{content:"";width:7px;height:7px;flex:none;border:solid var(--muted);border-width:0 1px 1px 0;margin:0 3px 4px 1px;transform:rotate(45deg);opacity:.72;transition:transform .15s}
+ select:open::picker-icon{transform:rotate(225deg);margin-bottom:-3px}
+ select::picker(select){
+   border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--picker-text);
+   box-shadow:var(--picker-shadow);padding:6px 0;margin-block:10px;min-width:anchor-size(width);
+   max-width:calc(100vw - 28px);max-height:min(260px,42vh);overflow-y:auto;overscroll-behavior:contain;
+   scrollbar-width:thin;scrollbar-color:var(--picker-scroll);
+   font:400 14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif
+ }
+ select option{display:flex;align-items:center;min-height:34px;line-height:1.45;background:var(--panel);color:var(--picker-text);font-size:14px;font-weight:400;padding:5px 20px;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+ select option::checkmark{display:none}
+ select option:checked{font-weight:600;color:var(--picker-active)}
+ select option:is(:focus-visible,:hover,:active){background:var(--soft);outline:none}
+ select option:disabled{color:var(--muted);opacity:.5;cursor:default}
+}
+
+
+/* Align neighboring manual entry fields and the existing student selection. */
+.pickerMount #book-name,.pickerMount #student-current{margin-top:1px}
+.pickerMount #student-current{padding-right:32px}
+.pickerMount:has(#student-current:not([hidden])):after{content:"";position:absolute;top:14px;right:15px;width:7px;height:7px;border:solid var(--muted);border-width:0 1px 1px 0;opacity:.72;transform:rotate(45deg);pointer-events:none}
+#booking input:is([type=date],[type=number],[type=datetime-local]),#app .queries input,#app .student-tools input,#pop .classRow input[type=text],#pop #edit-fields input:not([type=checkbox]){
+ border-radius:4px;border-color:var(--picker-line);color:var(--picker-text)
+}
+#booking input:is([type=date],[type=number],[type=datetime-local]):focus,#app .queries input:focus,#app .student-tools input:focus,#pop #edit-fields input:not([type=checkbox]):focus{
+ outline:none;border-color:var(--picker-active)
+}
+
+/* Keep selected states and layout independent of the animation clock. */
+@media (prefers-reduced-motion:no-preference){
+ .bookingBox{--slide:cubic-bezier(.2,.75,.25,1)}
+ .planBlock .durationChoices{
+   display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,405px);position:relative;isolation:isolate;
+   border:1px solid var(--line);border-radius:6px;box-shadow:inset 0 0 0 0 var(--accent)
+ }
+ .durationChoices:before{
+   content:"";position:absolute;inset:-1px auto -1px -1px;width:calc(20% + 2px);z-index:-1;
+   background:var(--accent);border-radius:5px;transform:translateX(0);
+   transition:transform .22s var(--slide)
+ }
+ .durationChoices:has(button:nth-child(2)[aria-pressed=true]):before{transform:translateX(calc(100% - 2px))}
+ .durationChoices:has(button:nth-child(3)[aria-pressed=true]):before{transform:translateX(calc(200% - 4px))}
+ .durationChoices:has(button:nth-child(4)[aria-pressed=true]):before{transform:translateX(calc(300% - 6px))}
+ .durationChoices:has(button:nth-child(5)[aria-pressed=true]):before{transform:translateX(calc(400% - 8px))}
+ .planBlock .durationChoices button{padding:8px 1px;margin:0;border:0;font-weight:550;background:transparent;transition:color .14s,transform .14s}
+ .planBlock .durationChoices button[aria-pressed=true]{background:transparent;color:var(--ink)}
+ .planBlock .durationChoices button:hover[aria-pressed=false]{color:var(--accent)}
+ .durationChoices button:active,.dayLine button.icon:active,.planEditor button:active,.bookingBottom button:active{transform:scale(.96)}
+ .planTypes label,.dayLine .icon,.planEditor button,.bookingBottom button{transition:color .15s,opacity .16s,background-color .16s,transform .15s var(--slide)}
+ .planTypes label:has(:checked){color:var(--accent)}
+ .planTypes input:checked,.planEditor input:checked{animation:lessonPick .24s var(--slide)}
+ @keyframes lessonPick{0%{transform:scale(.82)}48%{transform:scale(1.16)}100%{transform:scale(1)}}
+ :is(.dayLine,.zonePref) .daySwitch{transition:background-color .19s,box-shadow .16s}
+ :is(.dayLine,.zonePref) .daySwitch:hover{box-shadow:0 0 0 4px color-mix(in srgb,var(--muted) 10%,transparent)}
+ :is(.dayLine,.zonePref) .daySwitch:after{transition:transform .21s cubic-bezier(.3,1.35,.45,1)}
+ .dayLine .dayLabel span{display:block}
+ .dayLine .icon[aria-expanded=true]{color:var(--accent);background:var(--trans)}
+ .dayLine .dayLabel b,#book-preview{transition:color .18s}
+ .dayLine:has(.daySwitch[aria-checked=true]) .dayLabel b{color:var(--accent)}
+ .planScenes{display:flow-root}
+ .courseChevron{transition:transform .18s var(--slide),top .18s}
+ #course-list [role=option],select option{transition:background-color .12s,color .12s}
+ .coursePopup,#custom-duration{
+   transition:opacity .15s ease,transform .18s var(--slide),display .18s allow-discrete;
+   transform-origin:top center
+ }
+ .coursePopup[hidden],#custom-duration[hidden]{opacity:0;transform:translateY(-5px) scale(.985);pointer-events:none}
+ @starting-style{.coursePopup:not([hidden]),#custom-duration:not([hidden]){opacity:0;transform:translateY(-5px) scale(.985)}}
+ select::picker(select){
+   opacity:0;transform:translateY(-4px) scale(.99);
+   transition:opacity .14s,transform .16s ease-out,display .16s allow-discrete,overlay .16s allow-discrete
+ }
+ select:open::picker(select){opacity:1;transform:none}
+ select:not(:open)::picker(select){pointer-events:none}
+ @starting-style{select:open::picker(select){opacity:0;transform:translateY(-4px) scale(.99)}}
+ .bookingNote summary{list-style:none}
+ .bookingNote summary:before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .18s var(--slide)}
+ .bookingNote[open] summary:before{transform:rotate(45deg)}
+ .bookingNote::details-content{
+   interpolate-size:allow-keywords;overflow:clip;height:0;opacity:0;
+   transition:height .2s var(--slide),opacity .16s,content-visibility .2s allow-discrete
+ }
+ .bookingNote[open]::details-content{height:auto;opacity:1}
+ @media(max-width:420px){.planBlock .durationChoices button{font-size:11px}}
+}
+@media (prefers-reduced-motion:reduce){
+ .bookingBox *,.bookingBox *:before,.bookingBox *:after,select::picker-icon{transition:none!important;animation:none!important}
+}
+
+.zonePref .daySwitch{margin:0 4px 0 10px}.zonePref .hint{margin-bottom:0}.zonePref .subtle{font-size:12px}.zonePref .between{gap:10px}
+
+/* Student records: draggable column boundaries and sortable headings. */
+#matrix .resetWidths{font-size:12px;color:var(--muted);white-space:nowrap}
+#matrix .resetWidths:hover{color:var(--accent)}
+.matrix.adjustable{table-layout:fixed}
+.matrix.adjustable th{position:relative;user-select:none;padding:9px 13px}
+.adjustable .matrixSort{border:0;padding:3px 0;font:inherit;background:none;color:inherit;gap:5px}
+.matrixSort path{opacity:.34}
+.adjustable th:not([aria-sort=none]) .matrixSort,.adjustable .matrixSort:hover{color:var(--accent);font-weight:600}
+[aria-sort=ascending] .matrixSort path:first-child,[aria-sort=descending] .matrixSort path:last-child{opacity:1}
+.adjustable .colGrip{position:absolute;right:-5px;top:0;bottom:0;width:12px;cursor:col-resize;touch-action:none;display:grid;place-items:center;z-index:1}
+.adjustable th:last-child .colGrip{right:0}
+.colGrip:before{content:"";height:16px;width:1px;border-radius:2px;background:color-mix(in srgb,var(--muted) 35%,transparent)}
+.colGrip:is(:hover,:focus-visible,.dragging):before{width:2px;height:75%;background:var(--accent)}
+.adjustable:has(.dragging){user-select:none;cursor:col-resize}
+.matrix.adjustable .heat{min-width:0;width:auto}
+.adjustable .tiles{gap:clamp(1px,0.2vw,4px)}
+.adjustable .tile{min-width:0}
+.adjustable .matrixPerson{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.adjustable .bookStudent{margin:0;flex:none;white-space:nowrap}
+.matrix.adjustable button.name,.matrix.adjustable button.classTag,.adjustable .pbar span{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.matrix.adjustable button.classTag{margin:0}
+.matrix.adjustable .pbar{min-width:0;max-width:none}
+.matrix.adjustable .pbar .between{flex-wrap:nowrap;gap:5px}
+.matrix.adjustable td{white-space:normal;overflow-wrap:anywhere}
+.matrix.adjustable tr.groupStart td{border-top:2px solid var(--soft)}
+@media(prefers-reduced-motion:no-preference){.colGrip:before{transition:background-color .14s,height .14s}.matrixSort path{transition:opacity .14s}}
+@media(max-width:620px){#matrix .student-tools{flex-wrap:wrap}#matrix #find{flex:1 1 135px}}
+
+
+/* When even minimum widths cannot fit, keep the dates visible while scrolling. */
+.compactMatrix .adjustable:not(.reordering) tr>[data-column=last]:last-child{position:sticky;right:0;z-index:2;box-shadow:-1px 0 var(--line);white-space:nowrap}
+.compactMatrix .adjustable:not(.reordering) td[data-column=last]:last-child{background:var(--panel)}
+.compactMatrix .adjustable:not(.reordering) tbody tr:hover td[data-column=last]:last-child{background:color-mix(in srgb,var(--soft) 60%,var(--panel))}
+.adjustable th[data-column=heat] .between{gap:4px;flex-wrap:nowrap}
+.compactMatrix .adjustable:not(.reordering) th[data-column=last] .colGrip{display:none}
+
+/* Move a heading or use the adjacent resize separator. */
+.matrix.adjustable th,.adjustable .matrixSort{cursor:grab;touch-action:pan-y}
+.matrix.adjustable th:hover{background:color-mix(in srgb,var(--accent) 6%,var(--soft))}
+.matrix.adjustable.reordering,.matrix.adjustable.reordering *{cursor:grabbing;user-select:none}
+.adjustable.reordering .colGrip{opacity:0}
+.adjustable th.movingColumn{background:var(--trans);color:var(--accent)}
+.adjustable th:is(.insertBefore,.insertAfter):after{content:"";position:absolute;inset:1px auto 1px 0;width:3px;background:var(--accent);border-radius:3px;z-index:3}
+.adjustable th.insertAfter:after{left:auto;right:0}
+.columnGhost{position:fixed;pointer-events:none;z-index:50;padding:7px 14px;border-radius:8px;transform:translate(-50%,-115%);color:var(--ink);background:var(--accent);box-shadow:0 5px 16px #0f265c30;font-weight:600;font-size:13px;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.adjustable th{transition:background-color .15s}.columnGhost{animation:colAppear .14s ease-out}}
+@keyframes colAppear{from{opacity:0;translate:0 5px}}
+
+
+/* The selection column stays first. All other cell styles follow their key. */
+.ledger .lessonRows{table-layout:fixed}
+.ledger .resetWidths{color:var(--muted);white-space:nowrap}
+.ledger .resetWidths:hover{color:var(--accent)}
+.lessonRows th[data-column]{position:relative;cursor:grab;touch-action:pan-y;user-select:none}
+.lessonRows th[data-column]:hover{color:var(--accent);background:var(--trans)}
+.lessonRows th[data-column]:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.lessonRows.adjustable.reordering,.lessonRows.adjustable.reordering *{cursor:grabbing;user-select:none}
+.lessonRows td[data-column]{white-space:normal;overflow-wrap:anywhere}
+.lessonRows td[data-column=date],.lessonRows td[data-column=duration]{word-break:keep-all;overflow-wrap:normal}
+.lessonRows td[data-column=date] .time{white-space:nowrap}
+.lessonRows .student,.lessonRows .type{max-width:100%}
+.lessonRows .student b,.lessonRows .type,.lessonRows button.classTag{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lessonRows .type{display:inline-block;vertical-align:middle}
+.lessonRows button.classTag{display:block;max-width:100%;margin:0}
+.lessonRows .meter{min-width:0;max-width:none}
+.lessonRows .meter>span{max-width:none}
+.lessonRows .feedback{white-space:nowrap}
+.lessonRows td[data-column=actions]{padding-inline:10px}
+.lessonRows td[data-column=actions] .row{flex-wrap:nowrap}
+.lessonRows .pickCell:first-child{padding:0 8px;width:48px}
+.lessonRows th.pickCell{position:relative}
+.lessonRows th.pickCell:after{content:"";position:absolute;right:0;top:calc(50% - 8px);height:16px;width:1px;background:var(--line)}
+@media(max-width:1430px){.lessonRows .type{display:block}}
+
+
+.lessonRows.adjustable .matrixSort{font-size:inherit;gap:4px;white-space:nowrap}
+.lessonRows .matrixSort:after{content:"";position:absolute;inset:0 7px}
+.lessonRows.adjustable th[aria-sort]{padding-block:8px}
+
+/* Drafts share the adjustable table controls, including in the archive. */
+.draftTools .resetWidths{font-size:12px;color:var(--muted);white-space:nowrap}
+.draftTools .resetWidths:hover{color:var(--accent)}
+.draftList .draftTable{padding:0;overflow:hidden}
+.draftTable .grid-scroll{margin:0}
+.draftRows{table-layout:fixed}
+.draftRows th{border-radius:0;padding:10px;position:relative;user-select:none}
+.draftRows th[data-column]{cursor:grab;touch-action:pan-y}
+.draftRows th[data-column]:hover{color:var(--accent);background:var(--trans)}
+.draftRows th[data-column]:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.draftRows.reordering,.draftRows.reordering *{cursor:grabbing;user-select:none}
+.draftRows .matrixSort:after{content:"";position:absolute;inset:0 7px}
+.draftRows td{padding:13px 10px;white-space:normal;overflow-wrap:anywhere}
+.draftRows td.notes{white-space:pre-line;min-width:0;max-width:none}
+.draftRows td[data-column=date]{overflow-wrap:normal}
+.draftRows td[data-column=date] span{white-space:nowrap;color:var(--muted)}
+.draftRows td[data-column=duration]{word-break:keep-all;overflow-wrap:normal}
+.draftRows .draftPick{text-align:center;padding:0}
+.draftPick input{vertical-align:middle}
+.draftRows tr:has([data-check]:checked){background:var(--trans)}
+.draftRows .smallgap{gap:4px 5px}
+.draftRows .smallgap button{white-space:nowrap}
+.draftRows .smallgap .icon{padding:4px}
+.draftRows th:first-child:not(.draftPick),.draftRows td:first-child:not(.draftPick){padding-left:12px}

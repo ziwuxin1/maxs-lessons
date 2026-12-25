@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         课录 · 麦壳思教学工作台
 // @namespace    local.maxs.lessons
-// @version      2.3.0
+// @version      2.7.9
 // @updateURL    none
 // @downloadURL  none
-// @description  整页上课记录、跨页多选、中美时区切换、学生拼音搜索、UE5 课程常用句、学生看板、Google 约课日历、草稿箱、打卡图与深色模式
+// @description  整页上课记录、学生报名班型与分组、跨页多选、中美时区切换、学生拼音搜索、UE5 课程常用句、学生看板、每周固定约课、手机日历订阅、Google 约课日历、草稿箱、打卡图与深色模式
 // @match        https://maxsacademyportal.com/*
 // @run-at       document-idle
 // @noframes

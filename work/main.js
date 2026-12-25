@@ -1,7 +1,9 @@
 function render(keep=false){
  const el=$('#app'),top=el.scrollTop;
- const body=tab==='records'?Desk.records():tab==='board'?board():tab==='draft'?draftsPage():tab==='calendar'?calendarPage():settings();
+ if(tab==='board'||tab==='records'||isAgenda(tab))Enrollment.load();
+ const body=tab==='records'?Desk.records():tab==='board'?board():tab==='draft'?draftsPage():isAgenda(tab)?calendarPage():settings();
  el.innerHTML=Desk.active()?Desk.shell(body):titlebar(tab,state.drafts.filter(d=>d.status==='draft').length)+'<main>'+body+'</main>';
+ for(const layout of tableLayouts)layout.mount();
  if(tab==='settings')PhrasePicker.local(el);
  Desk.countLabel();el.scrollTop=keep?top:0;
 }
@@ -18,15 +20,15 @@ function refreshLayout(){
  const who=Portal.teacher();
  if(who!==owner){
    if(task){task.abort();return}
-   closePopup(true);Desk.restore();selection.clear();owner=who;state=defaults();tab='records';bucket='draft';displayedCard=null;view.student=view.month=view.course=view.q='';view.flag=false;
-   LessonTime.loadPreference();
+   closePopup(true);Desk.restore();selection.clear();owner=who;state=defaults();tab='records';bucket='draft';agendaViews=makeViews();displayedCard=null;view.group=view.student=view.month=view.course=view.q='';view.flag=false;
+   LessonTime.loadPreference();if(owner)for(const layout of tableLayouts)layout.load()
    if(owner)load()
  }
  Desk.update();StudentSearch.refresh();PhrasePicker.refresh();LessonTime.refresh()
 }
 let lastCheck=0;
 async function tick(){
- refreshLayout();if(!owner||document.hidden||task||fetching||popup||Date.now()-lastCheck<60000)return;
+ refreshLayout();LessonTime.syncZone();if(owner&&!task){Phone.tick();await Approval.tick()}if(!owner||document.hidden||task||fetching||popup||Date.now()-lastCheck<60000)return;
  lastCheck=Date.now();if(!$('#app').hidden&&tab==='settings')return;
  if(state.prefs.poll&&Date.now()-state.synced>1800000&&navigator.locks){
  await navigator.locks.request('maxs-calendar-'+owner,{ifAvailable:true},async lock=>{
@@ -40,8 +42,14 @@ async function dispatch(k,v){
  if(k==='open'){openPanel();return}
  if(k==='shut'){shut();return}
  if(k==='tab'){load();tab=v;render();return}
+ if(k==='auto-zone')return LessonTime.toggle();
  if(k==='timezone')return LessonTime.choose(v);
- ensureOwner();if(Desk.actions.has(k))return Desk.run(k,v);if(onThemeAction(k,v)||boardAction(k,v))return;
+ ensureOwner();if(Desk.actions.has(k))return Desk.run(k,v);if(Enrollment.handle(k,v)||onThemeAction(k,v)||boardAction(k,v))return;
+ if(k==='book-student'||k.endsWith('-booking'))return Booking.actions(k,v);
+ if(k==='proton')return Proton.dialog(v);
+ if(k==='ics-download')return Proton.download(v);
+ if(k.startsWith('approval-'))return Approval.handle(k,v);
+ if(k.startsWith('phone-'))return Phone.action(k,v);
  if(k==='scan')return scanAll();
  if(k==='summary-img'||k==='quick-img'){
    const record=Portal.summary();
@@ -106,9 +114,10 @@ root.addEventListener('change',e=>{const id=e.target.dataset.check;if(id){if(e.t
 root.addEventListener('keydown',e=>{
  e.stopPropagation();
  if(e.isComposing||e.keyCode===229||e.target===composingFind||e.target.id==='find')return;
+ if(e.key==='Escape'&&(e.target.closest?.('option')||globalThis.CSS?.supports?.('selector(select:open)')&&root.querySelector("select:open")))return;
  if(e.key==='Escape'&&!task&&popup!=='edit'){if(popup)closePopup();else shut()}
 });
-window.addEventListener('beforeunload',e=>{if(task||popup==='edit'||LessonTime.pending()){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(task||popup==='edit'||popup==='booking'||LessonTime.pending()){e.preventDefault();e.returnValue=''}});
 media.addEventListener('change',()=>{applyTheme()});
 applyTheme();
 GM_registerMenuCommand('课录 · 教学工作台',()=>openPanel('board'));
@@ -120,8 +129,9 @@ function onSiteChange(){
  if(pendingPaint)return;pendingPaint=true;requestAnimationFrame(()=>{pendingPaint=false;watch()})
 }
 const rootVue=document.querySelector('#app');
-StudentSearch.install();
+StudentSearch.install();for(const layout of tableLayouts)layout.install();
 function syncDisplay(){
+ LessonTime.syncZone(true);
  if(document.hidden||task||popup||(!$('#app').hidden&&tab==='settings'))return;
  const saved={...baseTheme,...JSON.parse(GM_getValue('krecord-display','{}'))};
  if(JSON.stringify(saved)===JSON.stringify(theme))return;

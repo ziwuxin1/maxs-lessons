@@ -400,5 +400,5 @@ const Portal = (() => {
       if(Date.now()-started>=15500&&!blocking())verifyHistory('等待教务回执超时');
     },signal,'未能核实保存回执，可能已提交，请先在上课记录中核对，切勿直接重试',16000);
   }
-  return {ready,teacher,read,summary,rows,details,fill,submit,lessonTime,setTime};
+  return {ready,teacher,read,studentField:doc=>fields(doc).student,studentSelection:selected,summary,rows,details,fill,submit,lessonTime,setTime};
 })();

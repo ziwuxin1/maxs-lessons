@@ -10,6 +10,23 @@ const ZonedClock = (() => {
     return {formatter, cache:new Map()};
   }
   const bj=clock('Asia/Shanghai'), la=clock('America/Los_Angeles');
+  const clocks=new Map([['bj',bj],['la',la]]);
+  function system(){
+    try{
+      const id=new Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if(!id||!/^[-+a-zA-Z0-9_/:.]+$/.test(id))return null;
+      if(id==='Asia/Shanghai')return 'bj';
+      if(id==='America/Los_Angeles')return 'la';
+      if(!clocks.has(id)){
+        const extra=clock(id);
+        const parts=new Intl.DateTimeFormat('zh-CN',{timeZone:id,timeZoneName:'longGeneric'}).formatToParts(0);
+        extra.label=parts.find(p=>p.type==='timeZoneName')?.value||id;
+        clocks.set(id,extra)
+      }
+      return id
+    }catch{return null}
+  }
+  function label(z){return clocks.get(z)?.label||'当地时间'}
   function wallTime(year,month,day,hour,minute,second=0) {
     // setUTCFullYear preserves four-digit years below 0100, unlike Date.UTC.
     const date=new Date(0);
@@ -18,7 +35,7 @@ const ZonedClock = (() => {
     return date.getTime();
   }
   function read(ms,z) {
-    const zone=z==='bj'?bj:z==='la'?la:null;
+    const zone=clocks.get(z);
     if(!zone||!Number.isFinite(ms)||Math.abs(ms)>8640000000000000)return null;
     const instant=Math.floor(Math.trunc(ms)/1000)*1000;
     const {formatter,cache}=zone;
@@ -48,7 +65,7 @@ const ZonedClock = (() => {
     const wall=wallTime(+m[1],+m[2],+m[3],+m[4],+m[5]);
     const wanted=value.replace('T',' ');
     if(new Date(wall).toISOString().slice(0,16).replace('T',' ')!==wanted)return [];
-    // For these two zones the probes bracket both sides of a clock change.
+    // The probes bracket both sides of a clock change.
     // Round-tripping rejects nonexistent times and retains both repeated times.
     const offsets=new Set(), matches=[];
     for(const hours of [-36,0,36]){
@@ -61,5 +78,5 @@ const ZonedClock = (() => {
     }
     return matches.sort((a,b)=>a-b);
   }
-  return {format,candidates,offsetMinutes};
+  return {format,candidates,offsetMinutes,system,label};
 })();
