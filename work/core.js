@@ -30,7 +30,14 @@ function blocker(d,when=Date.now()){
  if(d.teacher!==owner)return '授课老师不匹配';
  if(d.issue)return d.issue;
  if(e?.cancelled||e?.missing||e?.skipped)return '约课取消、缺失或已跳过';
- if(!d.name||!d.start||!d.course||!d.progress||!d.content?.trim()||!d.homework?.trim())return '待补全';
+ const missing=[];
+ if(!d.name)missing.push('学生姓名');
+ if(!d.start)missing.push('上课时间');
+ if(!d.course)missing.push('课程');
+ if(!d.progress)missing.push('项目进度');
+ if(!d.content?.trim())missing.push('上课内容');
+ if(!d.homework?.trim())missing.push('作业布置');
+ if(missing.length)return '缺少'+missing.join('、');
  if(d.start%60000!==0)return '需确认上课时间到分钟';
  if(!Number.isInteger(d.minutes)||d.minutes<=0)return '时长待核对';
  if(needsProjectType(d)&&!d.type)return '待选项目类型';
@@ -115,6 +122,8 @@ function settings(){
  </section><section class="sect"><h3>新草稿模板</h3>${formField('上课内容','content',p.content,'',false,true)}${formField('作业布置','homework',p.homework,'',false,true)}${action('save-prefs','保存日历与模板','','primary')}</section></div>
  <div>${LessonTime.settings()}${themePanel()}<section class="sect"><h3>打卡图</h3><b id="folder">${esc(folderName||'浏览器下载目录')}</b>
  <div class="row">${action('folder','选择保存文件夹')}${action('forget','忘记目录','','link')}</div><p class="hint">上课明细的复制按钮只把打卡图放入剪贴板。要保存文件，请打开图片预览，点击「保存 PNG」。建议选择专用空文件夹，重名时会自动增加序号。</p></section>
+ <section class="sect"><div class="between"><h3>课录 v${esc(RELEASE.version)}</h3><span class="subtle">由油猴检查更新</span></div>
+ <p class="hint">油猴会按设置的周期检查 GitHub 发布的通用版。请在油猴中开启更新检查和自动安装，更新后刷新教务页即可。</p></section>
  <section class="sect"><h3>本地数据</h3><p class="hint">工作台按当前老师姓名保存。草稿导出包含学生资料，请妥善保管。不会导出订阅链接或文件夹权限。</p>
  <div class="row">${action('backup','导出草稿')}${action('restore','导入草稿')}</div></section></div></div>`
 }

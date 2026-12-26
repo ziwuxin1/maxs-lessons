@@ -7,7 +7,7 @@ const Desk=(()=>{
    school:'M2 9 12 3l10 6-10 5L2 9zm4 3v5q6 5 12 0v-5M22 9v7',
    job:'M3 7h18v13H3zM9 7V4h6v3M3 11q9 5 18 0m-9 1v3',
    write:'M11 4H4v16h16v-7M9 15l1-4 9-9 3 3-9 9-4 1',
-   out:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
+   out:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
    swap:'M3 8h17l-4-4m5 12H4l4 4',go:'M5 12h14m-6-6 6 6-6 6',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
    card:'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h.01',list:'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'
  };
@@ -32,8 +32,9 @@ const Desk=(()=>{
  const key=r=>JSON.stringify([r.name,r.start,r.course]);
  const enabled=b=>b?.isConnected&&!b.disabled&&b.getAttribute('aria-disabled')!=='true';
  let modern=false,preferred=true,hiddenSite=null,priorStyle='',chosenOwner='',switchSlot=null,modeStamp='',lastHash='',lastNative='',lastEdit=0;
- let list=[],filters={q:'',month:'',course:'',group:'',page:1},mode='count';
- const clear=()=>{filters={q:'',month:'',course:'',group:'',page:1}};
+ let completed=false;
+ let list=[],filters={q:'',month:'',course:'',track:'',group:'',page:1},mode='count';
+ const clear=()=>{filters={q:'',month:'',course:'',track:'',group:'',page:1}};
  function sidebar(){
    const current=isAgenda(tab)?'calendar':tab;
    const n=state.drafts.filter(d=>d.status==='draft').length;
@@ -83,8 +84,40 @@ const Desk=(()=>{
    }).join(''):`<div class="dayEmpty">${svg('calendar',28)}<span>暂无后续约课</span>${action('add-booking','手动约课','','link')}</div>`}</div>
    ${alertBox()?action('show-review',svg('review',17)+`<span>${esc((alertText().match(/(\d+)\s*个/)?.[1]||''))} 个项目待提交作品审核</span>`+svg('right',16),'','reviewLine'):action('new',svg('add',16)+'新建上课草稿','','reviewLine plain')}</section>`
  }
+
+ // Summary cache is isolated from verified history and draft reconciliation.
+ let indexOwner='',indexRows=[],indexTime=0,reading=null,failedIndex='',pendingPage=0;
+ function readIndex(){
+   if(indexOwner!==owner||indexTime<(state.scanned||0)){
+     indexTime=state.scanned||0;
+     indexOwner=owner;failedIndex='';indexRows=[];
+     try{
+       const saved=JSON.parse(GM_getValue(namespace('ledger-index'),'null'));
+       if(saved?.at>indexTime&&Array.isArray(saved.rows)&&saved.rows.every(r=>r.teacher===owner)){
+         indexRows=saved.rows;indexTime=saved.at
+       }
+     }catch{}
+   }
+   return indexRows
+ }
+ function fits(rows,live){
+   if(live.total==null)return true;
+   const added=live.total-rows.length,head=live.rows;
+   if(added===0){
+     const counts=new Map();
+     for(const r of rows)counts.set(key(r),(counts.get(key(r))||0)+1);
+     return head.every(r=>{const k=key(r),n=counts.get(k)||0;counts.set(k,n-1);return n>0})
+   }
+   // Reuse a previous sorted snapshot only for an exact first-page overlap.
+   return added>0&&added<head.length&&live.page===1&&rows.length>0&&
+     head.slice(0,added).every(r=>r.start>rows[0].start)&&
+     head.slice(added).every((r,i)=>rows[i]&&key(r)===key(rows[i]))
+ }
  function combined(){
-   const live=LiveRows.read(),cache=state.history,byKey=groupsOf(cache,key),seen=new Map(),used=new Set();
+   const live=LiveRows.read(),verified=fits(state.history,live);
+   const cache=verified?state.history:readIndex();
+   const stale=!verified&&!fits(cache,live);
+   const byKey=groupsOf(cache,key),seen=new Map(),used=new Set();
    const liveGroups=groupsOf(live.rows,key);
    const head=live.rows.filter(r=>r.name&&Number.isFinite(r.start)).map(row=>{
     let k=key(row),i=seen.get(k)||0;seen.set(k,i+1);
@@ -97,52 +130,150 @@ const Desk=(()=>{
     }
     return row
    });
-   // Never guess at moved/deleted rows. If the snapshot no longer agrees, use the live page until a full scan.
-   const stale=!!(cache.length&&live.total!=null&&(live.total!==cache.length||head.some(r=>!byKey.has(key(r)))));
-   const rows=stale?head:head.concat(cache.filter(r=>!used.has(r))).sort((a,b)=>b.start-a.start);
-   return {rows:Enrollment.visible(rows),live,partial:stale||!!(live.total>rows.length)}
+   const rows=stale||head.length===live.total?head:head.concat(cache.filter(r=>!used.has(r))).sort((a,b)=>b.start-a.start);
+   return {rows:Enrollment.visible(rows),live,partial:live.total>rows.length}
+ }
+
+ function cancelIndex(){
+   reading?.abort();reading=null;pendingPage=0
+ }
+ function indexKey(live){return JSON.stringify([owner,live.total,live.rows.map(key)])}
+ async function warmIndex(live){
+   if(!modern||tab!=='records'||task||popup||reading||!live.total||!live.rows.length||live.rows.some(r=>!r.name||!Number.isFinite(r.start))||document.hidden)return;
+   const token=indexKey(live),teacher=owner;
+   if(token===failedIndex)return;
+   const controller=reading=new AbortController(),el=document.createElement('iframe');
+   const valid=()=>reading===controller&&teacher===owner&&modern&&isMy()&&!task;
+   const check=()=>{ensureOwner();if(!valid())fail('记录页已切换')};
+   el.src=location.origin+'/#/my';el.inert=true;el.tabIndex=-1;el.title='后台读取上课列表';
+   el.style.cssText='position:fixed;left:-2400px;top:0;width:1600px;height:900px;opacity:0;pointer-events:none';
+   controller.signal.addEventListener('abort',()=>el.remove(),{once:true});
+   try{
+     root.appendChild(el);
+     const doc=await waitForPortal(el,'my',check);
+     const rows=await HistoryScan.collect(doc,()=>{check();if(Portal.teacher(doc)!==teacher)fail('教师已切换')},controller.signal,{summary:true});
+     check();
+     if(rows.length!==live.total||!fits(rows,live)||rows.some(r=>r.teacher!==teacher))fail('教务记录已变化');
+     const old=groupsOf(state.history,key),fresh=groupsOf(rows,key);
+     for(const row of rows){
+       const prior=old.get(key(row));
+       if(prior?.length===1&&fresh.get(key(row)).length===1&&LiveRows.sameVersion(row,prior[0])){
+         for(const f of ['homework','last','note','next'])if(!row[f])row[f]=prior[0][f]
+       }
+     }
+     indexRows=rows;indexOwner=teacher;indexTime=Date.now();
+     GM_setValue(namespace('ledger-index'),JSON.stringify({at:indexTime,rows}))
+   }catch{
+     if(valid())failedIndex=token
+   }finally{
+     el.remove();
+     if(reading===controller){
+       const target=pendingPage;cancelIndex();
+       if(modern&&tab==='records'&&!task&&!popup&&owner===teacher){
+         if(target&&failedIndex!==token)filters.page=target;
+         if(root.activeElement?.id==='query')filter({target:root.activeElement});
+         else render(true);
+         if(target&&failedIndex!==token)$('.ledger')?.scrollIntoView?.({block:'start'})
+       }
+     }
+   }
  }
  function records(){
    const {rows,live,partial}=combined();
    const months=[...new Set(rows.map(r=>monthOf(r.start)))].sort().reverse();
    if(filters.month&&!months.includes(filters.month))filters.month='';
-   const hasFilter=filters.month||filters.course||filters.group||filters.q;
-   const scanned=partial?'当前仅显示教务第 '+(live.page||1)+' 页，点击「同步全部记录」读取所有页':state.scanned?'上次同步 '+displayTime(state.scanned):'教务系统当前记录';
+   const hasFilter=filters.track||filters.month||filters.course||filters.group||filters.q;
+   if(partial)warmIndex(live);
+   const scanned=partial?'当前已读取 '+rows.length+' 条记录':state.scanned?'上次同步 '+displayTime(state.scanned):'教务系统当前记录';
    return `<div class="between head"><div class="pageTitle"><h2>我的上课记录</h2><span class="stamp">${esc(scanned)}</span></div><div class="row">
    ${action('scan',svg('sync',16)+'同步全部记录')}${action('write',svg('add',17)+'填写上课记录','','primary')}</div></div>
-   <div class="overviewGrid">${stats(filters.group?rows.filter(r=>Enrollment.matches(r.name,filters.group)):rows)}${appointments()}</div>
+   <div class="overviewGrid">${stats(rows.filter(inScope))}${appointments()}</div>
    <section class="ledger"><div class="between tools"><div class="row ledgerPickBar"><h3>上课明细</h3><span id="hits" role="status" aria-live="polite"></span>
    ${action('ledger-all','全选','','link','title="全选当前筛选结果，包含所有分页"')}${action('ledger-clear','取消选择','','link','hidden')}</div>
    <div class="row queries"><div class="query">${svg('search',16)}<input id="query" type="search" value="${esc(filters.q)}" placeholder="搜索学生、课程或上课内容" aria-label="搜索学生、课程或上课内容"></div>
    <select id="period" aria-label="查找月份">${option('','全部月份',filters.month)}${optList(months,filters.month)}</select>
    ${Enrollment.filter(filters.group)}
-   <select id="subject" aria-label="课程分类">${option('','全部课程',filters.course)}${optList([...new Set(rows.map(r=>r.course).filter(Boolean))],filters.course)}</select>
    ${LedgerColumns.tools()}${action('filters-off','重置','','link',hasFilter?'':'hidden')}${action('ledger-csv',svg('download',16)+'导出','','','title="导出筛选结果"')}</div></div>
    <div id="ledgerBody">${ledger(rows,live,partial)}</div></section>`
  }
+ const pageSizes=[20,50,100,200];
+ function ledgerSize(){
+   const size=Number(GM_getValue(namespace('ledger-size'),20));
+   return pageSizes.includes(size)?size:20
+ }
+ let pageData=null;
+ function paginate(page,size=ledgerSize()){
+   if(task||popup||!pageData||!pageSizes.includes(size))return;
+   ensureOwner();
+   const {partial,live}=pageData;
+   if(size!==ledgerSize())GM_setValue(namespace('ledger-size'),size);
+   pendingPage=0;
+   if(partial&&(page>1||size>hits)){
+     failedIndex='';warmIndex(live);
+     if(reading)pendingPage=page
+   }
+   if(!pendingPage||page===1)filters.page=page;
+   const left=$('#ledgerBody .grid-scroll')?.scrollLeft||0;
+   $('#ledgerBody').innerHTML=pageMarkup(size);
+   LedgerColumns.mount();countLabel();
+   const grid=$('#ledgerBody .grid-scroll');if(grid)grid.scrollLeft=left;
+   if(!pendingPage)$('.ledger')?.scrollIntoView?.({block:'start'})
+ }
  let hits=0,results=[];
  const picks=LedgerPicks();
+ const inScope=r=>Enrollment.inTrack(r.name,filters.track)&&Enrollment.matches(r.name,filters.group);
+ const projectOf=r=>lessonCourse(r)||'未填课程';
+ function ledgerFilters(rows,matched,filtered){
+   const counts=new Map(),status=[0,0];
+   for(const r of rows)if(inScope(r))counts.set(projectOf(r),0);
+   if(filters.course&&!counts.has(filters.course))counts.set(filters.course,0);
+   const rank=k=>courses.includes(k)?courses.indexOf(k):courses.length;
+   const projects=[...counts.keys()].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b,'zh',{numeric:true}));
+   let total=0;
+   for(const r of matched){
+     const name=projectOf(r),done=finishedLesson(r),selected=!filters.course||filters.course===name;
+     if(selected)status[+done]++;
+     if(done!==completed)continue;
+     counts.set(name,counts.get(name)+1);total++;
+     if(selected)filtered.push(r)
+   }
+   const button=(k,title,value,n,active)=>action(k,esc(title)+'<b>'+n+'</b>',value,active?'sel':'','aria-pressed="'+active+'"');
+   return Enrollment.directionTabs(rows,filters.track,'ledger-track')+'<div class="row ledgerFilters"><div class="modes progressTabs" role="group" aria-label="按项目进度筛选">'+
+     button('ledger-status','进行中','active',status[0],!completed)+button('ledger-status','已完成','done',status[1],completed)+
+     '</div><div class="row classTabs" role="group" aria-label="按项目筛选">'+button('ledger-project','全部项目','',total,!filters.course)+
+     projects.map(k=>button('ledger-project',k,k,counts.get(k),filters.course===k)).join('')+'</div></div>'
+ }
  function ledger(rows,live,partial){
    const q=filters.q.trim().toLowerCase();
-   results=rows.filter(r=>Enrollment.matches(r.name,filters.group)&&(!filters.month||monthOf(r.start)===filters.month)&&(!filters.course||r.course===filters.course)&&([studentLabel(r),r.name,r.course,r.content,r.homework,r.type].join(' ').toLowerCase().includes(q)||Pinyin.match(studentLabel(r),q)));
+   const matched=rows.filter(r=>inScope(r)&&(!filters.month||monthOf(r.start)===filters.month)&&([studentLabel(r),r.name,lessonCourse(r),r.content,r.homework,r.type].join(' ').toLowerCase().includes(q)||Pinyin.match(studentLabel(r),q)));
+   results=[];
+   const controls=ledgerFilters(rows,matched,results);
    LedgerColumns.orderLessons(results);
    hits=results.length;
-   picks.bind(results,JSON.stringify([owner,q,filters.month,filters.course,filters.group]));
-   const pages=Math.max(1,Math.ceil(hits/15));filters.page=Math.min(pages,Math.max(1,filters.page));
-   list=results.slice((filters.page-1)*15,filters.page*15);
+   picks.bind(results,JSON.stringify([owner,q,filters.month,filters.course,filters.track,filters.group,completed]));
+   pageData={rows,live,partial,q,controls};
+   return pageMarkup(ledgerSize())
+ }
+ function pageMarkup(size){
+   const {rows,live,partial,q,controls}=pageData;
+   const pages=Math.max(1,Math.ceil(hits/size));filters.page=Math.min(pages,Math.max(1,filters.page));
+   const offset=(filters.page-1)*size;
+   list=results.slice(offset,offset+size);
    const nums=Array.from({length:pages},(_,i)=>i+1).filter(n=>n===1||n===pages||Math.abs(n-filters.page)<3);
-   return (list.length?`<div class="grid-scroll">${LedgerColumns.header()}<tbody>${list.map((r,i)=>{
+   return controls+(list.length?`<div class="grid-scroll">${LedgerColumns.header()}<tbody>${list.map((r,i)=>{
     const pct=/^\d+%$/.test(r.progress)?Math.min(100,parseInt(r.progress)):0,dt=displayTime(r.start);
-    return `<tr><td class="pickCell"><label title="选择这条记录，按住 Shift 可连续选择"><input type="checkbox" data-pick-row="${i}" aria-label="选择 ${esc(studentLabel(r))} ${dt} 第 ${(filters.page-1)*15+i+1} 条"></label></td><td>${action('lesson-detail',avatar(studentLabel(r))+`<b>${esc(studentLabel(r))}</b>`,i,'student',`title="${esc(studentLabel(r))}"`)}</td><td>${Enrollment.tag(studentLabel(r))}</td>
-    <td title="北京 ${bj(r.start)} · 洛杉矶 ${ZonedClock.format(r.start,'la')}">${dt.slice(0,10).replaceAll('-','/')}<span class="time">${dt.slice(-5)}</span></td><td>${esc(r.course||'—')}${r.type?`<small class="type">${esc(r.type)}</small>`:''}</td>
-    <td><div class="meter ${pct===100?'complete':''}"><span><i style="width:${pct}%"></i></span>${esc(r.progress||'—')}</div></td><td>${esc(r.minutes?elapsed(r.minutes):r.durationRaw||'待核对')}</td>
+    return `<tr><td class="pickCell"><label title="选择这条记录，按住 Shift 可连续选择"><input type="checkbox" data-pick-row="${i}" aria-label="选择 ${esc(studentLabel(r))} ${dt} 第 ${offset+i+1} 条"></label></td><td>${action('lesson-detail',avatar(studentLabel(r))+`<span class="studentIdentity"><b>${esc(studentLabel(r))}</b>${Enrollment.subtitle(r)}</span>`,i,'student',`title="${esc(studentLabel(r))}"`)}</td><td>${Enrollment.tag(studentLabel(r))}</td>
+    <td title="北京 ${bj(r.start)} · 洛杉矶 ${ZonedClock.format(r.start,'la')}">${dt.slice(0,10).replaceAll('-','/')}<span class="time">${dt.slice(-5)}</span></td><td>${esc(lessonCourse(r)||'—')}${r.type?`<small class="type">${esc(r.type)}</small>`:''}</td>
+    <td><div class="meter ${completedLesson(r)?'complete':''}"><span><i style="width:${pct}%"></i></span>${Enrollment.closed(r)?'已结课':esc(r.progress||'—')}</div></td><td>${esc(r.minutes?elapsed(r.minutes):r.durationRaw||'待核对')}</td>
     <td>${action('lesson-detail',esc(r.content||'查看详情'),i,'feedback',`title="${esc(r.content||'查看详情')}"`)}</td>
     <td><div class="row smallgap">${enabled(r.edit)?action('row-edit','修改',i,'link'):action('lesson-detail','详情',i,'link')}${action('row-card',svg('card',17),i,'icon',`aria-label="预览${esc(studentLabel(r))}打卡图" title="预览打卡图"`)}${action('row-quick',svg('copy',16),i,'icon',`aria-label="复制${esc(studentLabel(r))}打卡图" title="复制打卡图"`)}</div></td></tr>`
-   }).join('')}</tbody></table></div>`:empty(q||filters.group||filters.course||filters.month?'未找到匹配的记录':'暂无记录',action('filters-off','清除筛选','','link')))+
-   `<div class="between paging"><span>${partial?'当前页 '+rows.length+' 条，教务共 '+(live.total??'—')+' 条':'共 '+hits+' 条记录'}</span><div class="row smallgap">
+   }).join('')}</tbody></table></div>`:empty(q||filters.track||filters.group||filters.course||filters.month?'未找到匹配的记录':completed?'暂无已完成的记录':'暂无进行中的记录',q||filters.track||filters.group||filters.course||filters.month?action('filters-off','清除筛选','','link'):''))+
+   `<div class="between paging"><span>${partial?'已读取 '+rows.length+' 条，教务共 '+(live.total??'—')+' 条':'共 '+hits+' 条记录'}</span><div class="row smallgap">
+   ${partial?(reading?'<span role="status">正在加载列表…</span>':action('scan','同步全部记录','','link')):''}
+   <select id="ledgerSize" aria-label="每页记录数">${pageSizes.map(n=>option(n,n+' 条/页',size)).join('')}</select>
    ${action('ledger-page',svg('left',15),filters.page-1,'','aria-label="上一页" '+(filters.page===1?'disabled':''))}
    ${nums.map((n,i)=>(i&&nums[i-1]!==n-1?' … ':'')+action('ledger-page',n,n,n===filters.page?'sel':'')).join('')}
-   ${action('ledger-page',svg('right',15),filters.page+1,'','aria-label="下一页" '+(filters.page===pages?'disabled':''))}</div></div>`
+   ${action('ledger-page',svg('right',15),filters.page+1,'','aria-label="下一页" '+(filters.page===pages&&!(partial&&reading&&hits===size)?'disabled':''))}</div></div>`
  }
  function countLabel(){
    const hint=$('#hits');if(!hint)return;
@@ -174,12 +305,18 @@ const Desk=(()=>{
  function filter(e){
    if(!modern||tab!=='records')return;
    const id=e.target.id;
+   if(id==='ledgerSize'){
+     const size=Number(e.target.value);
+     e.target.value=String(ledgerSize());
+     try{paginate(1,size)}catch(err){toast(err.message,true)}return
+   }
+   pendingPage=0;
    if(id==='query'){
     filters.q=e.target.value;filters.page=1;
     const {rows,live,partial}=combined();
     $('#ledgerBody').innerHTML=ledger(rows,live,partial);LedgerColumns.mount();countLabel();
-    $('[data-do="filters-off"]').hidden=!(filters.q||filters.month||filters.course||filters.group);
-   } else if(['period','subject','classFilter'].includes(id)){filters[{period:'month',subject:'course',classFilter:'group'}[id]]=e.target.value;filters.page=1;render(true)}
+    $('[data-do="filters-off"]').hidden=!(filters.track||filters.q||filters.month||filters.course||filters.group);
+   } else if(['period','classFilter'].includes(id)){if(id==='classFilter')filters.course='';filters[{period:'month',classFilter:'group'}[id]]=e.target.value;filters.page=1;render(true)}
  }
  async function detail(i){
    const row=list[i];if(!row)fail('请刷新记录');
@@ -187,7 +324,7 @@ const Desk=(()=>{
    try{r=await LiveRows.withDetails(row)}
    catch(e){r={...row,homework:''};toast(e.message,true)}
    if(task||popup||list[i]!==row||tab!=='records'||row.teacher!==owner)return;
-   pop(studentLabel(r)+' · '+(r.course||'上课详情'),`<p class="hint">报名班型 · ${esc(Enrollment.group(r.name))}</p><p class="hint">${zoneName(displayZone)} ${displayTime(r.start)}　·　${r.minutes?elapsed(r.minutes):'时长待核对'}　·　${esc(r.progress)}</p>
+   pop(studentLabel(r)+' · '+(lessonCourse(r)||'上课详情'),`<p class="hint">学生方向 · ${esc(Enrollment.direction(r.name))}　报名班型 · ${esc(Enrollment.group(r.name))}${Enrollment.closed(r)?'　已结课':''}</p><p class="hint">${zoneName(displayZone)} ${displayTime(r.start)}　·　${r.minutes?elapsed(r.minutes):'时长待核对'}　·　${esc(r.progress)}</p>
     ${[['上课内容',r.content],['本次作业',r.homework],['上次完成情况',r.last],['下节安排',r.next],['备注',r.note]].filter(a=>a[1]).map(([k,v])=>`<div class="detailNote"><b>${k}</b><p>${esc(v)}</p></div>`).join('')}
     <div class="row bottom">${action('row-person','学生档案',i)}${enabled(r.edit)?action('row-edit','修改',i):''}<span class="push"></span>${action('row-card','打卡图',i)}${action('row-quick',svg('copy')+'复制打卡图',i,'primary')}</div>`);
  }
@@ -198,6 +335,7 @@ const Desk=(()=>{
    return [JSON.stringify(rows),txt(t?.querySelector('.el-pagination__total')),alertText(),txt(bar()?.querySelector('nav')),displayTime(Date.now()).slice(0,10)].join('|')
  }
  function hideWorkspace(){
+   cancelIndex();pageData=null;
    if(hiddenSite){if(hiddenSite.style.getPropertyValue('display')==='none'){
      if(priorStyle)hiddenSite.style.setProperty('display',priorStyle,priorPriority);
      else hiddenSite.style.removeProperty('display')
@@ -275,10 +413,10 @@ const Desk=(()=>{
  function update(reset=false){
    const hash=location.hash;
    const routeChanged=lastHash!==hash||chosenOwner!==owner;
-   if(task){if(routeChanged)task.abort();return}
+   if(task){cancelIndex();if(routeChanged)task.abort();return}
    if(routeChanged||reset){
      chosenOwner=owner;lastHash=hash;lastEdit=0;
-     closePopup(true);hideWorkspace();topActions('none');clear();tab='records';
+     closePopup(true);hideWorkspace();topActions('none');clear();completed=false;tab='records';
      preferred=owner&&GM_getValue(namespace('layout'),'new')!=='old';
    }
    if(!owner)return;
@@ -293,6 +431,7 @@ const Desk=(()=>{
      if(!modern&&!popup)mount();
      else if(modern&&tab==='records'&&!popup){
        const s=stamp();if(lastNative!==s&&root.activeElement?.id!=='query'){lastNative=s;render(true)}
+       else if(pageData?.partial&&!reading&&!document.hidden&&!failedIndex)warmIndex(pageData.live)
      }
    }else{
      if(modern)hideWorkspace();
@@ -318,7 +457,24 @@ const Desk=(()=>{
    if(k==='show-review')return pop('待审核项目',`<p class="detailNote">${esc(alertText())}</p><div class="row bottom">${action('close','关闭')}${action('review-link','去提交作品','','primary')}</div>`);
    if(k==='review-link')return nativeAction(findButton(alertBox(),'去提交作品'));
    if(k==='chart-type'){mode=v;render(true);return}
+   if(k==='ledger-track'){
+     filters.track=v;filters.group=filters.course='';filters.page=1;pendingPage=0;
+     render(true);return
+   }
+   if(k==='ledger-status'||k==='ledger-project'){
+     if(!pageData)return;
+     if(k==='ledger-status')completed=v==='done';
+     else filters.course=v;
+     pendingPage=0;filters.page=1;
+     const {rows,live,partial}=pageData;
+     $('#ledgerBody').innerHTML=ledger(rows,live,partial);
+     LedgerColumns.mount();countLabel();
+     $('[data-do="filters-off"]').hidden=!(filters.track||filters.q||filters.month||filters.course||filters.group);
+     $('#ledgerBody [data-do="'+k+'"].sel')?.focus({preventScroll:true});
+     return
+   }
    if(k==='ledger-sort'){
+     pendingPage=0;
      const left=$('#ledgerBody .grid-scroll')?.scrollLeft||0;
      LedgerColumns.sort(v,true);
      filters.page=1;
@@ -333,11 +489,12 @@ const Desk=(()=>{
    if(k==='ledger-all'){picks.all();countLabel();return}
    if(k==='ledger-clear'){picks.clear();countLabel();return}
    if(k==='ledger-csv'){const picked=picks.selected();return csv(picked.length?picked:results)}
-   if(k==='filters-off'||k==='ledger-page'||k==='filter-month'){
+   if(k==='ledger-page')return paginate(+v);
+   if(k==='filters-off'||k==='filter-month'){
+     pendingPage=0;
      if(k==='filters-off')clear();
-     else if(k==='ledger-page')filters.page=+v;
      else{filters.month=filters.month===v?'':v;filters.page=1}
-     render(true);if(k==='ledger-page')$('.ledger')?.scrollIntoView({block:'start'});return
+     render(true);return
    }
    if(k==='lesson-detail')return detail(v);
    const row=list[v];if(!row)fail('请重新打开记录');
@@ -346,11 +503,11 @@ const Desk=(()=>{
      if(!fresh?.edit)fail('这条记录的修改入口已变化，请先同步或切回旧版核对。');
      return nativeAction(fresh.edit)
    }
-   if(k==='row-person'){closePopup();tab='board';Object.assign(view,{student:studentLabel(row),q:'',month:'',course:'',group:'',flag:false});render();return}
+   if(k==='row-person'){closePopup();tab='board';Object.assign(view,{stage:'',student:studentLabel(row),q:'',month:'',course:'',track:'',group:'',flag:false});render();return}
    if(k==='row-card'){if(popup)closePopup();return previewLesson(row)}
    if(k==='row-quick')return copyLesson(row)
  }
  root.addEventListener('click',checkRow);
- const actions=new Set(['legacy','write','site-link','show-review','review-link','chart-type','ledger-sort','ledger-all','ledger-clear','ledger-csv','filters-off','ledger-page','filter-month','lesson-detail','row-person','row-edit','row-card','row-quick']);
+ const actions=new Set(['legacy','write','site-link','show-review','review-link','chart-type','ledger-track','ledger-project','ledger-status','ledger-sort','ledger-all','ledger-clear','ledger-csv','filters-off','ledger-page','filter-month','lesson-detail','row-person','row-edit','row-card','row-quick']);
  return {shell,dateLabel,records,filter,countLabel,update,open,run,actions,paintSiteNight,active:()=>modern,restore:hideWorkspace}
 })();

@@ -42,7 +42,7 @@ const HistoryScan = (() => {
   const key = r => JSON.stringify([r.start, r.name, r.teacher, r.course, r.type, r.progress, r.durationRaw, r.minutes]);
   const expanded = tr => !!tr.nextElementSibling?.querySelector('.el-table__expanded-cell') ||
     !!tr.querySelector('.el-table__expand-icon--expanded');
-  async function collect(doc, onProgress = () => {}, signal) {
+  async function collect(doc, onProgress = () => {}, signal, {summary=false}={}) {
     guard(signal);
     const first = meta(doc);
     const total = first.total;
@@ -92,7 +92,7 @@ const HistoryScan = (() => {
           }
         }
         stable = current;
-        await wait(90, signal);
+        await wait(summary ? 32 : 90, signal);
       }
       fail('第 ' + page + ' 页未完整加载或仍显示上一页内容，已停止读取');
     }
@@ -102,7 +102,7 @@ const HistoryScan = (() => {
       const before = Portal.rows(doc);
       if (before.length !== expected) fail('第 ' + page + ' 页解析到的记录数不符');
       let clicked = false;
-      for (const tr of trs) {
+      if (!summary) for (const tr of trs) {
         guard(signal);
         const icon = tr.querySelector('.el-table__expand-icon');
         if (disabled(icon) || expanded(tr)) continue;

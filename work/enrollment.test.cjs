@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{JSDOM}=require('jsdom');
 const src=fs.readFileSync(path.join(__dirname,'../outputs/Maxs-Lessons.user.js'),'utf8');
-function open(t,storage=new Map(),teacher='模拟甲',names=['云 朵Amy','玫瑰','云 朵Amy']){
+function open(t,storage=new Map(),teacher='模拟甲',names=['云 朵Amy','玫瑰','云 朵Amy'],script=src){
  const dom=new JSDOM('<body><div id="app"><div class="topbar"><span class="who">'+teacher+'</span></div></div></body>',
     {url:'https://test.invalid/#/my',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,slot='krecord-v1:'+encodeURIComponent(teacher)+':';
@@ -14,7 +14,7 @@ function open(t,storage=new Map(),teacher='模拟甲',names=['云 朵Amy','玫�
  w.fetch=w.GM_xmlhttpRequest=()=>assert.fail('禁止联网');
  w.matchMedia=()=>({matches:false,addEventListener(){}});
  t.after(()=>w.close());
- w.eval(src.replace(/!\w+\.isTrusted\b/g,'false'));
+ w.eval(script.replace(/!\w+\.isTrusted\b/g,'false'));
  const root=w.document.getElementById('maxs-workbench-v1').shadowRoot;
  const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
  const click=(k,v)=>{const b=$('[data-do="'+k+'"]'+(v?'[data-v="'+v+'"]':''));assert.ok(b,k);b.click()};
@@ -184,7 +184,7 @@ test('学生看板列序按老师保存，表头、内容、宽度和排序一�
 });
 
 test('上课记录独立记忆列序和列宽，勾选、搜索、分页和恢复布局保持正确的行',t=>{
- const names=Array.from({length:19},(_,i)=>'学员'+i);
+ const names=Array.from({length:24},(_,i)=>'学员'+i);
  const a=open(t,new Map(),'记录老师',names);
  const {w,$,all,click,storage,slot}=a;
  const source=storage.get(slot+'workspace');
@@ -203,7 +203,7 @@ test('上课记录独立记忆列序和列宽，勾选、搜索、分页和恢�
  assert.equal($('.lessonRows col[data-col="group"]').style.width,'141px');
  click('ledger-page','2');
  assert.deepEqual(keys(a),moved);
- assert.equal($('.lessonRows tbody td[data-column="name"] b').textContent,'学员15');
+ assert.equal($('.lessonRows tbody td[data-column="name"] b').textContent,'学员20');
  assert.equal($('[data-pick-row="0"]').checked,false);
  click('ledger-page','1');
  assert.equal($('[data-pick-row="0"]').checked,true);
@@ -221,6 +221,31 @@ test('上课记录独立记忆列序和列宽，勾选、搜索、分页和恢�
  b.click('reset-widths');assert.equal(b.$('.lessonRows col[data-col="group"]').style.width,'112px');
  b.click('tab','board');assert.equal(b.$('.matrix th').dataset.column,'name');
  assert.equal(b.$('.matrix col[data-col="group"]').style.width,'116px')
+});
+
+test('明细每页条数按教师保存，切换回到第一页并保留选择，尾页序号正确',t=>{
+ const names=Array.from({length:203},(_,i)=>'学员'+i);
+ const {storage,$,all,select,click,slot}=open(t,new Map(),'分页',names);
+ const count=()=>all('.lessonRows tbody tr').length;
+ assert.deepEqual(all('#ledgerSize option').map(o=>o.value),['20','50','100','200']);
+ assert.equal(count(),20);
+ click('ledger-page','2');
+ $('[data-pick-row="0"]').click();
+ for(const n of [50,100,200]){
+   select('#ledgerSize',String(n));
+   assert.equal(count(),n);
+   assert.equal($('.paging .sel').textContent,'1');
+   assert.equal($('[data-pick-row="20"]').checked,true);
+   click('ledger-page','2');
+   assert.match($('[data-pick-row="0"]').getAttribute('aria-label'),new RegExp('第 '+(n+1)+' 条$'))
+ }
+ assert.equal(count(),3);
+ assert.ok($('.paging [aria-label="下一页"]').disabled);
+ click('ledger-project','项目一');assert.equal(count(),1);
+ assert.equal(open(t,storage,'分页').$('#ledgerSize').value,'200');
+ assert.equal(open(t,storage,'其他').$('#ledgerSize').value,'20');
+ storage.set(slot+'ledger-size',-1);
+ assert.equal(open(t,storage,'分页').$('#ledgerSize').value,'20')
 });
 
 test('上课明细七列表头独立跨页排序、方向记忆、选中项跟随记录',t=>{
@@ -246,7 +271,7 @@ test('上课明细七列表头独立跨页排序、方向记忆、选中项跟�
  sort('name');assert.equal(dir('name'),'descending');assert.equal(first(),'学生23');
  assert.ok($('[data-pick-row="0"]').checked);
  sort('date');sort('date');assert.equal(first(),'学生1');
- select('#subject','项目二');sort('name');assert.equal(first(),'学生1');sort('name');assert.equal(first(),'学生22');
+ click('ledger-project','项目二');sort('name');assert.equal(first(),'学生1');sort('name');assert.equal(first(),'学生22');
  assert.equal(storage.get(slot+'workspace'),original);
  assert.equal(storage.has(slot+'board-layout'),false);
  const b=open(t,storage,'排序测试',names);
@@ -258,7 +283,7 @@ test('上课明细按班型顺序、百分比、分钟和文本排序，空值�
  const {storage,slot,click,all}=a;
  const s=JSON.parse(storage.get(slot+'workspace'));
  s.history.forEach((r,i)=>Object.assign(r,{
-   progress:['9%','100%','','20%'][i],minutes:[90,null,120,30][i],
+   progress:['9%','99%','','20%'][i],minutes:[90,null,120,30][i],
    course:['课程10','课程3','课程1','课程2'][i],content:['点评1','点评10','点评2',''][i]
  }));
  storage.set(slot+'workspace',JSON.stringify(s));
@@ -320,4 +345,197 @@ test('草稿箱跨状态记住列顺序和排序，勾选跟随草稿 ID，视�
  b.click('reset-order');assert.deepEqual(keys(b),originalOrder);
  assert.equal(b.$('.draftRows col[data-col="name"]').style.width,'140px');
  b.click('reset-widths');assert.equal(b.$('.draftRows col[data-col="name"]').style.width,'132px')
+});
+
+test('教务新增一条且首页衔接缓存，翻页不打开任务、不加载内嵌页或重绘概览',t=>{
+ const names=Array.from({length:39},(_,i)=>'同学'+i);
+ const {w,$,click,all,select,storage,slot}=open(t,new Map(),'快速翻页',names);
+ const saved=storage.get(slot+'workspace');
+ const rows=[{name:'新增',start:Date.UTC(2026,5,26)},...JSON.parse(saved).history.slice(0,19)];
+ const table=w.document.createElement('div');
+ table.innerHTML='<table class="el-table__body"><tbody>'+rows.map(r=>'<tr class="el-table__row"><td></td><td>'+new Date(r.start).toISOString().slice(0,10).replaceAll("-","/")+' 08:00</td><td>'+r.name+'</td><td>'+(r.course||'项目一')+'</td><td>10%</td><td>1小时</td><td></td></tr>').join('')+'</tbody></table><div class="el-pagination"><span class="el-pagination__total">共40条</span><div class="el-pager"><li class="is-active">1</li></div></div>';
+ w.document.querySelector('#app').appendChild(table);click('tab','records');
+ const overview=$('.overview');
+ assert.equal($('#hits').textContent,'40 条');
+ click('ledger-page','2');
+ assert.equal($('.lessonRows tbody .student b').textContent,'同学19');
+ select('#ledgerSize','200');
+ assert.equal(all('.lessonRows tbody tr').length,40);
+ assert.equal($('.overview'),overview);
+ assert.equal($('iframe,[role="dialog"]'),null);
+ assert.equal(storage.get(slot+'workspace'),saved)
+});
+
+test('上课明细按课次区分完成状态，项目计数和搜索联动，切换清掉跨页选择',t=>{
+ const {w,$,all,click,storage,slot}=open(t,new Map(),'项目老师',['同学甲','同学甲','同学乙','同学丙','同学丁']);
+ const s=JSON.parse(storage.get(slot+'workspace'));
+ s.history.forEach((r,i)=>Object.assign(r,{progress:['100%','90%','100%','N/A',''][i],course:['项目一','项目一','项目二','单项目',''][i]}));
+ const original=JSON.stringify(s);storage.set(slot+'workspace',original);click('tab','records');
+ const counts=()=>all('.progressTabs b').map(b=>+b.textContent);
+ const names=()=>all('.lessonRows .student b').map(b=>b.textContent);
+ assert.deepEqual(counts(),[3,2]);
+ assert.deepEqual(names(),['同学甲','同学丙','同学丁']);
+ assert.deepEqual(all('.ledgerFilters .classTabs b').map(b=>+b.textContent),[3,1,0,1,1]);
+ click('ledger-project','项目一');assert.deepEqual(counts(),[1,1]);
+ assert.equal($('.meter').textContent,'90%');click('ledger-all');
+ click('ledger-status','done');assert.equal($('.meter.complete').textContent,'100%');
+ assert.equal($('[data-pick-row]').checked,false);
+ assert.deepEqual(names(),['同学甲']);
+ click('ledger-project','项目二');assert.deepEqual(names(),['同学乙']);
+ click('filters-off');assert.deepEqual(names(),['同学甲','同学乙']);
+ $('#query').value='同学乙';$('#query').dispatchEvent(new w.Event('input',{bubbles:true}));
+ assert.deepEqual(counts(),[0,1]);assert.deepEqual(names(),['同学乙']);
+ click('ledger-status','active');assert.equal($('.lessonRows'),null);
+ click('filters-off');click('ledger-project','未填课程');assert.deepEqual(names(),['同学丁']);
+ click('tab','board');assert.equal(all('.matrix .pbar.complete').length,2);
+ click('person','同学甲');assert.equal(all('.details .pbar.complete').length,1);
+ assert.equal($('.details .pbar:not(.complete) b').textContent,'90%');
+ assert.equal(storage.get(slot+'workspace'),original)
+});
+
+test('个人课程名称按教师、学生、北京时间和原课程匹配，不覆盖其他课次或源记录',t=>{
+ const label={name:'同学甲',bj:'2026-06-25 08:00',from:'项目一',to:'求职规划'};
+ const seed={teacher:'标签教师',courseLabels:[label,{name:'同学乙',bj:'2026-06-24 08:00',from:'',to:'留学'}]};
+ const script=src.replace('const initialRoster=null;',()=> 'const initialRoster='+JSON.stringify(seed)+';');
+ const app=open(t,new Map(),seed.teacher,['同学甲','同学乙','同学甲'],script);
+ const {storage,slot,$,all,click,select}=app;
+ const state=JSON.parse(storage.get(slot+'workspace'));
+ state.history[1].course='（未填课程）';
+ state.history[2].course='项目一';
+ const raw=JSON.stringify(state);storage.set(slot+'workspace',raw);
+ click('tab','records');
+ const courses=()=>all('.lessonRows td[data-column="course"]').map(c=>c.textContent);
+ assert.deepEqual(courses(),['求职规划','未填课程','项目一']);
+ click('ledger-project','求职规划');assert.deepEqual(courses(),['求职规划']);
+ click('timezone','la');assert.deepEqual(courses(),['求职规划']);
+ click('tab','board');select('#courseFilter','未填课程');
+ assert.equal($('.pbar span').textContent,'未填课程');
+ assert.equal(storage.get(slot+'workspace'),raw);
+ const other=open(t,storage,'另一教师',['同学甲'],script);
+ assert.equal(other.$('.lessonRows td[data-column="course"]').textContent,'项目一');
+ state.history[0].course='项目三';storage.set(slot+'workspace',JSON.stringify(state));
+ click('tab','records');click('filters-off');
+ assert.deepEqual(courses(),['项目三','未填课程','项目一'])
+});
+
+test('学生记录卡内进度按最近一节课计人，筛选可联动且保留学生的早期课次',t=>{
+ const {w,storage,slot,$,all,select,click}=open(t,new Map(),'看板老师',['同学甲','同学甲','同学乙','同学乙','同学丙']);
+ const state=JSON.parse(storage.get(slot+'workspace'));
+ ['100%','50%','30%','100%','N/A'].forEach((v,i)=>state.history[i].progress=v);
+ storage.set(slot+'workspace',JSON.stringify(state));
+ storage.set(slot+'enrollments',JSON.stringify([{name:'同学甲',group:'留学班'},{name:'同学乙',group:'留学班'}]));
+ click('tab','board');
+ for(const el of ['#student','#courseFilter','#monthFilter','#find','#sort','.classTabs','.progressTabs','[data-do="csv"]']){
+   assert.equal(all(el).length,1,el);assert.ok($('#matrix '+el),el)
+ }
+ const counts=()=>all('#matrix .progressTabs b').map(b=>+b.textContent);
+ assert.deepEqual(counts(),[3,2,1]);
+ click('board-stage','done');assert.equal(all('.matrix tbody tr').length,1);
+ assert.equal($('.matrix .name').textContent,'同学甲');
+ assert.equal($('#board-metrics article:nth-child(2) strong').textContent,'2');
+ assert.equal($('[data-do="by-class"][data-v="留学班"] b').textContent,'1');
+ click('by-class','留学班');assert.deepEqual(counts(),[2,1,1]);
+ select('#courseFilter','项目二');assert.equal(all('.matrix tbody tr').length,0);
+ click('board-stage','active');assert.equal(all('.matrix tbody tr').length,2);
+ $('#find').value='同学乙';$('#find').dispatchEvent(new w.Event('input',{bubbles:true}));
+ assert.deepEqual(counts(),[1,1,0]);
+ click('clear');assert.deepEqual(counts(),[3,2,1]);
+ select('#student','同学甲');assert.equal(all('.details tbody tr').length,2);
+ assert.ok($('#matrix #student'));select('#student','');assert.equal(all('.matrix tbody tr').length,3)
+});
+
+test('方向按学生计数，项目按课次筛选，结课与百分比独立且不影响次年重新开课',t=>{
+ const seed={teacher:'分类老师',profiles:[{name:'甲',closed:'2025-12-31'},{name:'丙',track:'留学＋求职'}]};
+ const script=src.replace('const initialRoster=null;',()=> 'const initialRoster='+JSON.stringify(seed)+';');
+ const {storage,slot,click,all,$,select}=open(t,new Map(),seed.teacher,['甲','甲','乙','丙','丁','甲'],script);
+ storage.set(slot+'enrollments',JSON.stringify(['留学班','求职班','双项目','留学班'].map((group,i)=>({name:'甲乙丙丁'[i],group}))));
+ const state=JSON.parse(storage.get(slot+'workspace'));
+ state.history[5].start=Date.UTC(2025,11,31,15,59);state.history[5].course='';state.history[5].progress='';
+ state.history[2].course='单项目';state.history[3].course='项目三';
+ const raw=JSON.stringify(state);storage.set(slot+'workspace',raw);
+ click('tab','records');
+ assert.equal($('[data-do="ledger-track"][data-v="留学"] b').textContent,'2 人');
+ click('ledger-track','留学');
+ assert.deepEqual(all('.lessonRows .studentTrack').map(el=>el.textContent),['留学 · 项目一','留学 · 项目二','留学 · 项目二']);
+ assert.equal($('[data-do="ledger-project"][data-v="项目三"]'),null);
+ assert.equal($('[data-do="ledger-project"][data-v="留学"]'),null);
+ click('ledger-project','项目一');click('ledger-all');click('ledger-track','求职');
+ assert.equal($('.lessonRows .studentTrack').textContent,'求职 · 单项目');assert.equal($('[data-pick-row]').checked,false);
+ click('ledger-track','留学');click('ledger-status','done');
+ assert.equal($('.lessonRows .studentTrack').textContent,'留学 · 已结课');
+ assert.equal($('.meter').textContent,'已结课');assert.equal($('.meter.complete'),null);
+ click('tab','board');click('board-track','留学');
+ assert.equal($('.matrix .studentTrack').textContent,'留学 · 项目一 / 项目二');
+ assert.deepEqual(all('.progressTabs b').map(b=>+b.textContent),[2,2,0]);
+ select('#monthFilter','2025-12');assert.deepEqual(all('.progressTabs b').map(b=>+b.textContent),[1,0,1]);
+ assert.equal($('.pbar b').textContent,'已结课');
+ assert.equal(storage.get(slot+'workspace'),raw)
+});
+test('手动分类只补缺失项目，保留所有原课与学生的方向设置',t=>{
+ const {storage,slot,click,select,all,$}=open(t,new Map(),'教师',['甲','甲']);
+ const s=JSON.parse(storage.get(slot+'workspace'));s.history[1].course='';const raw=JSON.stringify(s);storage.set(slot+'workspace',raw);
+ click('tab','records');click('edit-class');select('[data-track-name]','求职');select('[data-project-name]','单项目');
+ select('[data-class-name]','双项目');click('save-class');
+ assert.deepEqual(all('.lessonRows .studentTrack').map(el=>el.textContent),['求职 · 项目一','求职 · 单项目']);
+ click('edit-class');select('[data-class-name]','未分类');click('save-class');
+ assert.equal($('.studentTrack').textContent,'求职 · 项目一');
+ assert.equal(storage.get(slot+'workspace'),raw)
+});
+
+test('旧个人版经一次本机迁移后，通用更新保留方向、课程修正、结课、别名、隐藏和手动清空',t=>{
+ const teacher='迁移教师',slot='krecord-v1:'+encodeURIComponent(teacher)+':';
+ const seed={teacher,revision:'old',rows:[{name:'甲',group:'单项目'}],changes:[{name:'乙',group:'单项目'}],
+   profiles:[{name:'甲',track:'留学＋求职'},{name:'乙',track:'求职',closed:'2026-06-30'},{name:'丙',closed:'2026-06-23'}],
+   courseLabels:[{name:'甲',bj:'2026-06-25 08:00',from:'项目一',to:'求职规划'}]};
+ const personal=src.replace('const initialRoster=null;',()=> 'const initialRoster='+JSON.stringify(seed)+';');
+ // The old personal build only stored editable rows and the revision.
+ const previous=JSON.stringify([{name:'旧称',aliasOf:'甲'},{name:'甲',group:'双项目'},
+   {name:'乙',track:'',closed:'',group:'留学班'},{name:'丙',group:'求职班'},{name:'丁',hidden:true}]);
+ const storage=new Map([[slot+'enrollments',previous],[slot+'rosterRevision','old'],[slot+'layout','old']]);
+ const names=['旧称','乙','丙','丁'];
+ const local=open(t,storage,teacher,names,personal);
+ assert.equal(local.$('.lessonRows'),null,'停留在原版教务页也应完成迁移');
+ const saved=storage.get(slot+'rosterDefaults');
+ assert.deepEqual(JSON.parse(saved),{profiles:seed.profiles,courseLabels:seed.courseLabels});
+ assert.equal(storage.get(slot+'enrollments'),previous);
+ storage.delete(slot+'layout');
+ const updated=open(t,storage,teacher,names);
+ assert.deepEqual(updated.tags(),['双项目','留学班']);
+ assert.deepEqual(updated.all('.lessonRows .studentTrack').map(e=>e.textContent),['留学＋求职 · 求职规划','留学 · 项目二']);
+ assert.equal(updated.$('.lessonRows .studentIdentity b').textContent,'甲');
+ updated.click('ledger-status','done');
+ assert.equal(updated.$('.lessonRows .studentTrack').textContent,'求职 · 项目二 · 已结课');
+ assert.equal(storage.get(slot+'enrollments'),previous);
+ assert.equal(storage.get(slot+'rosterDefaults'),saved);
+ assert.equal(JSON.parse(storage.get(slot+'workspace')).history[0].course,'项目一');
+});
+
+test('个人版和通用版切换登录教师时重载本机方向及课程标签，不串用同名学生',async t=>{
+ const teacher='教师A',other='教师B',storage=new Map(),names=['甲'];
+ const seed={teacher,profiles:[{name:'甲',track:'求职'}],courseLabels:[{name:'甲',bj:'2026-06-25 08:00',from:'项目一',to:'求职规划'}]};
+ const personal=src.replace('const initialRoster=null;',()=> 'const initialRoster='+JSON.stringify(seed)+';');
+ const second=open(t,storage,other,names,personal);
+ assert.equal(storage.has(second.slot+'rosterDefaults'),false);
+ for(const script of [personal,src]){
+   const {w,$}=open(t,storage,teacher,names,script);
+   const summary=()=>$('.lessonRows .studentTrack').textContent;
+   assert.equal(summary(),'求职 · 求职规划');
+   for(const [who,expected] of [[other,'待确认 · 项目一'],[teacher,'求职 · 求职规划']]){
+     w.document.querySelector('.topbar .who').textContent=who;
+     await new Promise(resolve=>w.requestAnimationFrame(()=>w.requestAnimationFrame(resolve)));
+     assert.equal(summary(),expected);
+   }
+ }
+ assert.equal(storage.has(second.slot+'rosterDefaults'),false);
+});
+
+test('个人名单修订只补缺失字段，不重置已改班型或已恢复显示的学生',t=>{
+ const teacher='修订教师',slot='krecord-v1:'+encodeURIComponent(teacher)+':';
+ const storage=new Map([[slot+'enrollments',JSON.stringify([{name:'甲',group:'自定义班',hidden:false}])],[slot+'rosterRevision','old']]);
+ const seed={teacher,revision:'new',changes:[{name:'甲',group:'单项目',hidden:true},{name:'乙',group:'双项目'}]};
+ const personal=src.replace('const initialRoster=null;',()=> 'const initialRoster='+JSON.stringify(seed)+';');
+ const names=['甲','乙'];
+ assert.deepEqual(open(t,storage,teacher,names,personal).tags(),['自定义班','双项目']);
+ assert.equal(storage.get(slot+'rosterRevision'),'new');
+ assert.deepEqual(open(t,storage,teacher,names).tags(),['自定义班','双项目']);
 });

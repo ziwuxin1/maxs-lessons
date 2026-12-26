@@ -17,6 +17,7 @@ backup-*/
 学生看板.html
 outputs/*
 !outputs/Maxs-Lessons.user.js
+!outputs/Maxs-Lessons.meta.js
 !outputs/安装助手.html
 .DS_Store
 Thumbs.db

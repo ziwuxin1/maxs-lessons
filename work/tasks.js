@@ -1,14 +1,24 @@
 // 只在用户明确操作后建立同源工作区。使用后台标签页可能使浏览器暂停计时。
 const activeCheck=()=>{ensureOwner();if(!task||task.signal.aborted)fail('任务已停止')};
-function stage(text){if($('#stage'))$('#stage').textContent=text}
+function stage(text,percent){
+ const line=$('#stage'),bar=$('#task-progress');
+ if(line)line.textContent=text;
+ if(bar&&Number.isFinite(percent))bar.value=Math.min(task?99:100,Math.max(bar.value,percent))
+}
 async function frame(route){
  activeCheck();
- const previous=$('.frame'),el=document.createElement('iframe');
- el.className='frame';el.title='教务系统操作预览';el.src=location.origin+'/#/'+route;
- el.style.pointerEvents='none';el.tabIndex=-1;previous.replaceWith(el);
+ // 教务表格和选择器依赖实际布局，保留渲染尺寸，但不在弹窗中展示。
+ $('.taskWorker')?.remove();
+ const el=document.createElement('iframe');
+ el.className='taskWorker';el.title='后台核对教务记录';el.tabIndex=-1;el.setAttribute('aria-hidden','true');
+ el.style.cssText='position:fixed;left:0;top:0;width:1600px;height:900px;opacity:0;pointer-events:none;border:0';
+ el.src=location.origin+'/#/'+route;root.appendChild(el);
+ return waitForPortal(el,route,activeCheck)
+}
+async function waitForPortal(el,route,check){
  const started=Date.now();let emptySince=0;
  while(Date.now()-started<22000){
- activeCheck();const doc=el.contentDocument;
+ check();const doc=el.contentDocument;
  if(doc&&doc.readyState!=='loading'&&doc.location.hash==='#/'+route){
  const t=Portal.teacher(doc);
  if(t&&t!==owner)fail('教务账号不一致，已停止');
@@ -41,9 +51,11 @@ function matchesHistory(d,rows){
    (needsProjectType(d)?r.type===d.type:!r.type||r.type===d.type)&&
    ['homework','last','next','note'].every(k=>!r[k]||r[k]===d[k]);
 }
-async function readAll(pending=null,context=''){
+async function readAll(pending=null,context='',share=1){
  stage(context+'正在检查全部上课记录…');const doc=await frame('my');
- const rows=await HistoryScan.collect(doc,(i,total)=>stage(context+'核对历史课时　'+i+' / '+total),task.signal);
+ const rows=await HistoryScan.collect(doc,(i,total)=>{
+   if(!task.signal.aborted)stage(context+'核对历史课时　'+i+' / '+total,!pending&&total>0?100*share*i/total:undefined)
+ },task.signal);
  activeCheck();if(!rows.length&&state.history.length)fail('页面显示为空，已保留原有数据。请核对登录和网络');
  if(Portal.teacher(doc)!==owner)fail('核对期间教务账号已变更');
  transaction(s=>{
@@ -63,11 +75,28 @@ async function exclusive(fn){
 async function runTask(title,fn,remaining=[]){
  if(task||fetching)fail('请等待当前任务完成');
  task=new AbortController();
- pop(title,`<p id="stage" class="hint">准备中…</p><div class="frame"></div><div id="joblog" class="log" role="status"></div><div class="row bottom" id="jobend">${action('stop','停止任务')}</div>`,'task',true);
- try{await exclusive(fn);stage('处理完成')}
- catch(e){stage('已停止');noteTask(e.message||'任务中断，请核对结果')}
+ pop(title,`<progress id="task-progress" max="100" aria-label="${esc(title)}" aria-describedby="stage"></progress>
+ <div id="stage" role="status">准备中…</div>
+ <details id="task-details" hidden><summary>查看详情</summary><div id="joblog" class="log"></div></details>
+ <div id="jobend">${action('stop','停止任务')}</div>`,'task');
+ const box=$('#stage').closest('.box');
+ box.classList.add('taskBox');box.setAttribute('aria-label',title);box.tabIndex=-1;
+ box.focus({preventScroll:true});
+ let result;
+ try{result=await exclusive(fn)}
+ catch(e){
+   const message=e.message||'任务中断，请核对结果';
+   result={message:task.signal.aborted&&!message.includes('停止')?'已停止 · '+message:message,warning:true};
+   noteTask(message)
+ }
  finally{
-   task=null;popup='finished';$('#jobend').innerHTML=action('close','返回工作台','','primary');
+   $('.taskWorker')?.remove();
+   task=null;popup='finished';
+   box.dataset.outcome=result?.warning?'warning':'success';
+   stage(result?.message||'处理完成',result?.warning?0:100);
+   $('#task-details').hidden=!$('#joblog').textContent;
+   $('#jobend').innerHTML=action('close',ico('close',18),'','icon','aria-label="关闭" title="关闭"');
+   box.focus({preventScroll:true});
    selection.clear();load();
    for(const q of remaining){
      const current=draftBy(q.id);
@@ -76,7 +105,11 @@ async function runTask(title,fn,remaining=[]){
    render(true)
  }
 }
-function scanAll(){return runTask('同步学生记录',async()=>{const back=tab;await readAll();tab=back==='records'?'records':'board';view.month=view.course=view.student=view.q='';view.flag=false})}
+function scanAll(){return runTask('同步学生记录',async()=>{
+ const back=tab,rows=await readAll();tab=back==='records'?'records':'board';
+ view.stage=view.month=view.course=view.student=view.q='';view.flag=false;
+ return {message:'已同步 '+rows.length+' 条上课记录'}
+})}
 let reviewQueue=[];
 function reviewBatch(){
  const ids=[...selection];if(!ids.length)fail('请选择已完成且资料齐全的草稿');
@@ -105,12 +138,14 @@ async function processBatch(queue,automatic=false){
    });
    for(const q of queue)delete q.approved
  }
- await readAll();
+ // 首次核对占一份，每条提交各占一份。回执异常时复核不重复计入进度。
+ const unit=100/(queue.length+1);
+ await readAll(null,'',1/(queue.length+1));
  for(const [i,q] of queue.entries()){
  activeCheck();load();
  remaining.shift();
  const label=(i+1)+'/'+queue.length+'　'+q.name+'　'+bj(q.start);
- stage('核对 '+label);
+ stage('核对 '+label,unit*(i+1));
  let dispatched=false,pending;
  try{
  recheck(q);
@@ -124,7 +159,7 @@ async function processBatch(queue,automatic=false){
        const d=recheck(q);delete d.approved;d.status='submitting';d.updated=Date.now();d.err='等待教务回执';d.student=checked.student;
        return {...d}
      });
-     dispatched=true;stage('提交 '+label);
+     dispatched=true;stage('等待回执 '+label,unit*(i+1.5));
    });
  }catch(error){
    // The click is never replayed. Only a fresh, complete read can advance this queue.
@@ -154,13 +189,15 @@ async function processBatch(queue,automatic=false){
  if(dispatched&&d.status==='submitting'){d.status='unknown';d.err=message;d.updated=Date.now()}
  else if(!dispatched&&d.status==='draft'&&d.updated===q.updated){d.err=message;d.updated=Date.now()}});
  noteTask((dispatched?'结果待查证 ':'跳过 ')+label+'　'+message);
- if(dispatched||task.signal.aborted)fail('批量任务已暂停。请核对待查证记录，切勿重复提交。')
+ if(dispatched)fail('批量任务已暂停。请核对待查证记录，切勿重复提交。');
+ if(task.signal.aborted)fail('任务已停止，当前课时未提交。')
  }
  }
  }finally{
    noteTask('共 '+queue.length+' 条　已确认 '+completed+'　待查证 '+unknown+'　已跳过 '+skipped+'　未处理 '+remaining.length);
    if(remaining.length)noteTask('尚未处理的课时保留在草稿箱，未变更且可提交的仍会勾选。')
  }
+ return {message:'已确认 '+completed+' / '+queue.length+' 条'+(skipped?'，跳过 '+skipped+' 条':''),warning:skipped>0}
  },remaining)
 }
 function recordTrial(d,message){
@@ -190,7 +227,7 @@ async function trial(d){
  if(!d||d.status!=='draft')fail('仅能试填草稿');
  let duplicate;
  await runTask('试填检查 · 不提交',async()=>{
- const doc=await frame('lesson');stage('核对学生、课程、北京时间和反馈…');
+ const doc=await frame('lesson');stage('核对学生、课程、北京时间和反馈…',50);
  let r;
  try{r=await Portal.fill(d,doc,task.signal)}
  catch(err){
@@ -202,6 +239,7 @@ async function trial(d){
  }
  activeCheck();recordTrial(d,'');
  noteTask('✓ 已匹配 '+r.student+'　'+r.course+'　'+r.progress+(r.type?'　'+r.type:'')+'　'+bj(r.start)+'。试填不会提交。')
+ return {message:'已匹配 '+r.student+'，未提交'}
  });
  if(duplicate&&popup==='finished'){
    stage('请核对同名学生的学号');

@@ -62,7 +62,7 @@ function createTableColumns(kind){
      status:statusText,
      group:r=>rank.get(Enrollment.group(r.name)),
      date:r=>r.start,
-     course:r=>r.course?.trim(),
+     course:r=>(draft?r.course:lessonCourse(r))?.trim(),
      progress:r=>/^\d+(?:\.\d+)?%$/.test(r.progress)?parseFloat(r.progress):null,
      duration:r=>Number.isFinite(r.minutes)&&r.minutes>0?r.minutes:null,
      feedback:r=>r.content?.trim()

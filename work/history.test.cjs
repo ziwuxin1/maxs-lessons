@@ -121,3 +121,12 @@ test('读完第一页立即取消不会继续翻页',async()=>{
   await assert.rejects(HistoryScan.collect(doc,have=>{if(have)abort.abort();},abort.signal),{name:'AbortError'});
   assert.equal(doc.state.nexts,0);
 });
+
+test('后台分页只取摘要，不展开反馈或作业',async()=>{
+  const doc=mock(records(41),20);
+  const rows=await HistoryScan.collect(doc,()=>{},undefined,{summary:true});
+  assert.equal(rows.length,41);
+  assert.equal(doc.state.expanded,0);
+  assert.equal(doc.state.nexts,2);
+  assert.ok(rows.every(r=>!r.homework))
+});

@@ -20,9 +20,9 @@ function refreshLayout(){
  const who=Portal.teacher();
  if(who!==owner){
    if(task){task.abort();return}
-   closePopup(true);Desk.restore();selection.clear();owner=who;state=defaults();tab='records';bucket='draft';agendaViews=makeViews();displayedCard=null;view.group=view.student=view.month=view.course=view.q='';view.flag=false;
+   closePopup(true);Desk.restore();selection.clear();owner=who;state=defaults();tab='records';bucket='draft';agendaViews=makeViews();displayedCard=null;view.stage=view.track=view.group=view.student=view.month=view.course=view.q='';view.flag=false;
    LessonTime.loadPreference();if(owner)for(const layout of tableLayouts)layout.load()
-   if(owner)load()
+   if(owner){load();Enrollment.load()}
  }
  Desk.update();StudentSearch.refresh();PhrasePicker.refresh();LessonTime.refresh()
 }
@@ -36,7 +36,10 @@ async function tick(){
  })}
 }
 async function dispatch(k,v){
- if(k==='stop'){task?.abort();stage('正在停止，请稍候…');return}
+ if(k==='stop'&&task){
+   task.abort();stage('正在停止，请稍候…');
+   $('#jobend [data-do="stop"]').disabled=true;return
+ }
  if(task)return;
  if(k==='close'){closePopup();return}
  if(k==='open'){openPanel();return}
@@ -103,6 +106,9 @@ async function dispatch(k,v){
  calendarAction(k,v);return draftAction(k,v)
 }
 root.addEventListener('click',e=>{
+ if(e.target===$('#pop')&&e.isTrusted&&popup==='finished'&&!task){
+   e.stopPropagation();closePopup();return
+ }
  const b=e.target.closest('button[data-do]');
  if(!b||b.disabled||!e.isTrusted)return;
  e.stopPropagation();dispatch(b.dataset.do,b.dataset.v).catch(err=>toast(err.message||'未完成，请检查当前页面',true))

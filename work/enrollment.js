@@ -4,19 +4,68 @@ const Enrollment=(()=>{
  const empty='未分类';
  const key=name=>name.normalize('NFKC').replace(/\s+/gu,'').toLowerCase();
  const initialRoster=null;
- let roster=new Map();
+ // Display-only corrections never change portal identifiers, drafts or stored history.
+ const labelKey=(name,start,course)=>JSON.stringify([key(name),start,/^(?:[（(]?未填课程[）)]?)?$/.test(course||'')?'':course]);
+ let labels=new Map(),profiles=new Map(),roster=new Map();
+ // Generic updates omit the personal seed. Keep its display defaults separate
+ // from editable enrollments so a deliberate empty override still takes priority.
+ function loadDefaults(seed){
+   const slot=namespace('rosterDefaults'),saved=GM_getValue(slot,'');
+   const {profiles:people=[],courseLabels=[]}=saved?JSON.parse(saved):seed||{};
+   if(!saved&&(people.length||courseLabels.length)){
+     GM_setValue(slot,JSON.stringify({profiles:people,courseLabels}))
+   }
+   profiles=new Map(people.map(p=>[key(p.name),p]));
+   labels=new Map(courseLabels.map(c=>[
+     labelKey(c.name,Date.parse(c.bj.replace(' ','T')+':00+08:00'),c.from),c.to
+   ]));
+ }
+ function courseLabel(row){
+   const corrected=row.teacher===owner&&labels.get(labelKey(canonical(row.name),row.start,row.course));
+   const course=corrected||row.course;
+   if(/^(?:留学班?|求职班?|[（(]?未填课程[）)]?)?$/.test(course?.trim()||'')){
+     return profile(row.name).project||'未填课程'
+   }
+   return course
+ }
+
+ // Direction belongs to a student. A project belongs to a lesson, with an optional fallback only for missing values.
+ const tracks=['留学','求职','留学＋求职','待确认'];
+ function profile(name){
+   const k=key(canonical(name)),custom=roster.get(k);
+   const seed=profiles.get(k);
+   return {track:custom?.track??seed?.track??'',project:custom?.project??'',closed:custom?.closed??seed?.closed??''}
+ }
+ function direction(name){
+   const g=group(name);return profile(name).track||(g==='留学班'?'留学':g==='求职班'?'求职':'待确认')
+ }
+ const inTrack=(name,value)=>!value||direction(name)===value;
+ const closed=r=>{const date=profile(r.name).closed;return !!date&&Number.isFinite(r.start)&&bj(r.start).slice(0,10)<=date};
+ function directionTabs(rows,current,actionName){
+   const students=new Set(rows.map(studentLabel));
+   const counts=new Map([['',students.size],['留学',0],['求职',0],['待确认',0]]);
+   for(const name of students){const t=direction(name);counts.set(t,(counts.get(t)||0)+1)}
+   return '<div class="row directionTabs" role="group" aria-label="按学生方向筛选" title="按学生人数统计，双方向单独计数">'+
+     [...counts].map(([t,n])=>action(actionName,esc(t||'全部方向')+'<b>'+n+' 人</b>',t,current===t?'sel':'','aria-pressed="'+(current===t)+'"')).join('')+'</div>'
+ }
+ function subtitle(r,rows=[r]){
+   const projects=[...new Set(rows.map(lessonCourse))].filter(c=>c&&c!=='未填课程').sort((a,b)=>courses.indexOf(a)-courses.indexOf(b));
+   const summary=[direction(r.name),projects.join(' / ')||(!closed(r)?'项目待确认':''),closed(r)?'已结课':''].filter(Boolean).join(' · ');
+   return '<span class="studentTrack" title="'+esc(summary)+'">'+esc(summary)+'</span>'
+ }
  function loadRoster(){
    const slot=namespace('enrollments');
    const raw=GM_getValue(slot,'');
    const seed=initialRoster?.teacher===owner?initialRoster:null;
+   loadDefaults(seed);
    const rows=raw?JSON.parse(raw):seed?.rows||[];
    roster=new Map(rows.map(row=>[key(row.name),row]));
-   // A personal roster revision touches only the named students, once per teacher.
+   // New seed revisions fill missing values without replacing manual edits.
    const revision=namespace('rosterRevision');
    if(seed?.revision&&GM_getValue(revision,'')!==seed.revision){
-     for(const row of seed.changes){
+     for(const row of seed.changes||[]){
        const k=key(row.name);
-       roster.set(k,{...roster.get(k),...row});
+       roster.set(k,raw?{...row,...roster.get(k)}:{...roster.get(k),...row});
      }
      GM_setValue(slot,JSON.stringify([...roster.values()]));
      GM_setValue(revision,seed.revision);
@@ -34,7 +83,7 @@ const Enrollment=(()=>{
  }
  function tag(name){
    const value=group(name),i=defaults.indexOf(value);
-   const label=esc(name+' · '+value+'，修改报名班型');
+   const label=esc(name+' · '+value+'，修改学生分类');
    return action('edit-class',esc(value),name,'classTag classTone'+(i<0?'Custom':i),
      `title="${label}" aria-label="${label}"`)
  }
@@ -44,7 +93,7 @@ const Enrollment=(()=>{
  function tabs(names,current){
    const counts=new Map();
    for(const name of names.keys()){const g=group(name);counts.set(g,(counts.get(g)||0)+1)}
-   return `<div class="row classTabs" role="group" aria-label="按班型筛选，人数按已同步的学生姓名统计">${['',...groups(current)].map(g=>
+   return `<div class="row classTabs" role="group" aria-label="按班型筛选，人数按学生姓名统计">${['',...groups(current)].map(g=>
      action('by-class',esc(g||'全部班型')+`<b>${g?counts.get(g)||0:names.size}</b>`,g,g===current?'sel':'',`aria-pressed="${g===current}"`)).join('')}</div>`
  }
  function edit(person){
@@ -66,17 +115,20 @@ const Enrollment=(()=>{
    const sorted=[...names.values()].sort((a,b)=>list.indexOf(group(a))-list.indexOf(group(b))||a.localeCompare(b,'zh'));
    const rows=sorted.map(name=>{
      const g=group(name);
-     return `<label class="classRow"><span>${esc(name)}${!person&&!known.has(key(name))?'<small>暂无上课记录</small>':''}</span>
-       <select data-class-name="${esc(name)}" data-original="${esc(g)}" aria-label="${esc(name)}的报名班型">${optList(list,g)}</select></label>`
+     return `<div class="classRow"><span>${esc(name)}${!person&&!known.has(key(name))?'<small>暂无上课记录</small>':''}</span>
+       <label>方向<select data-track-name="${esc(name)}" data-original="${esc(profile(name).track)}" aria-label="${esc(name)}的方向">${option('','跟随班型',profile(name).track)}${optList(tracks,profile(name).track)}</select></label>
+       <label>报名班型<select data-class-name="${esc(name)}" data-original="${esc(g)}" aria-label="${esc(name)}的报名班型">${optList(list,g)}</select></label>
+       <label>缺失项目补为<select data-project-name="${esc(name)}" data-original="${esc(profile(name).project)}" aria-label="${esc(name)}的缺失项目">${option('','保持未填',profile(name).project)}${optList(['项目一','项目二','单项目','项目三','项目四'],profile(name).project)}</select></label>
+       <label>结课截止日<input type="date" data-closed-name="${esc(name)}" data-original="${esc(profile(name).closed)}" aria-label="${esc(name)}的结课截止日" value="${esc(profile(name).closed)}"></label></div>`
    }).join('');
-   pop(person?'修改报名班型':'管理班型 · '+sorted.length+' 人',`
-     <p class="hint">${esc(owner)}老师 · 仅保存在本机。按姓名匹配，忽略空格和英文大小写。同名学生共用班型，修改会应用到所有课次。</p>
+   pop(person?'修改学生分类':'管理班型 · '+sorted.length+' 人',`
+     <p class="hint">${esc(owner)}老师 · 仅保存在本机。同名学生共用分类。补填项目只作用于缺少项目的课次。结课截止日及以前的课次归入已完成，保留原进度。</p>
      ${visibility}
      <div class="classRoster">${rows||'<p class="hint">暂无学生，请先同步上课记录。</p>'}</div>
      ${rows?`<div class="row addClass"><input id="newClass" maxlength="16" placeholder="新班型名称" aria-label="新班型名称">${action('add-class','添加选项')}</div>
      <p class="hint">新班型分配给学生后保存。选择「未分类」可清除已有班型。</p>`:''}
      ${rows||visibility?`
-     <div class="bottom row">${action('close','取消')}<span class="push"></span>${action('save-class','保存班型','','primary')}</div>`:''}`,'classes');
+     <div class="bottom row">${action('close','取消')}<span class="push"></span>${action('save-class','保存分类','','primary')}</div>`:''}`,'classes',true);
    $('#pop [data-class-name]')?.focus()
  }
  function add(){
@@ -98,20 +150,29 @@ const Enrollment=(()=>{
    for(const el of edits){
      const {className:name,original}=el.dataset;
      if(hidden(name)||group(name)!==original)fail('班型已在其他窗口修改，请重新打开核对');
-     if(el.value===empty)next.delete(key(name));
-     else next.set(key(name),{name,group:el.value})
+     next.set(key(name),{...next.get(key(name)),name,group:el.value===empty?'':el.value})
+   }
+   const affected=new Set(edits.map(el=>key(el.dataset.className)));
+   for(const field of ['track','project','closed']){
+     for(const el of $$('#pop [data-'+field+'-name]')){
+       if(el.value===el.dataset.original)continue;
+       const name=el.dataset[field+'Name'],k=key(name);
+       if(hidden(name)||profile(name)[field]!==el.dataset.original)fail('学生分类已在其他窗口修改，请重新打开核对');
+       next.set(k,{...next.get(k),name,[field]:el.value});affected.add(k)
+     }
    }
    for(const {dataset:d} of toggles){
      const name=d.hideName||d.showName,k=key(name),row=next.get(k);
      if(d.hideName)next.set(k,{...row,name,hidden:true});
-     else if(row?.group)next.set(k,{name,group:row.group});
-     else next.delete(k)
+     else if(row)next.set(k,{...row,hidden:false});
+     affected.add(k)
    }
-   const changed=new Set([...edits,...toggles].map(({dataset:d})=>key(d.className||d.hideName||d.showName))).size;
+   const changed=affected.size;
    if(changed)GM_setValue(namespace('enrollments'),JSON.stringify([...next.values()]));
    roster=next;
    if(view.student&&hidden(view.student))view.student='';
    if(view.student&&!matches(view.student,view.group))view.group='';
+   if(view.student&&!inTrack(view.student,view.track))view.track='';
    closePopup();render(true);
    if(changed)toast('已更新 '+changed+' 名学生')
  }
@@ -130,5 +191,5 @@ const Enrollment=(()=>{
    for(const r of [...state.history,...LiveRows.read().rows,...state.events.filter(e=>e.source==='manual')])add(r.name);
    return [...names.values()].sort((a,b)=>a.localeCompare(b,'zh'))
  }
- return {groups,students,load:loadRoster,canonical,group,visible,matches,tag,filter,tabs,handle}
+ return {direction,inTrack,directionTabs,subtitle,closed,groups,students,courseLabel,load:loadRoster,canonical,group,visible,matches,tag,filter,tabs,handle}
 })();

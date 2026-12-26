@@ -1,5 +1,4 @@
 const courses=['项目一','项目二','项目三','项目四','单项目','基础课（游戏设计）','合作课程','求职咨询','其他','概念设计','作业辅导','2D透视课','ACCD作业辅导','3D建模培优课','AI 3D场景','概设阶段','求职VIP规划','代码基础课'];
-const progressList=['10%','20%','30%','40%','50%','60%','70%','80%','90%','100%','N/A'];
 const draftRows=()=>state.drafts.filter(d=>bucket==='unknown'?isUnknown(d):d.status===bucket).sort((a,b)=>b.start-a.start);
 const canTrash=d=>!!d&&d.teacher===owner&&['draft','unknown'].includes(d.status);
 function rowActions(d,blocked){
@@ -31,7 +30,7 @@ function draftsPage(){
  ${rows.length?`<section class="draftTable"><div class="grid-scroll">${DraftColumns.header()}<tbody>${rows.map(d=>{
  const {b,status,inTrash}=info.get(d);
  const date=displayTime(d.start);
- return `<tr>${inDraft?`<td class="draftPick"><input type="checkbox" data-check="${esc(d.id)}" aria-label="选择 ${esc(d.name)}" ${selection.has(d.id)?'checked':''} ${b?'disabled':''}></td>`:''}
+ return `<tr>${inDraft?`<td class="draftPick" title="${esc(b||'选择此草稿')}"><input type="checkbox" data-check="${esc(d.id)}" aria-label="选择 ${esc(d.name)}" ${selection.has(d.id)?'checked':''} ${b?'disabled':''}></td>`:''}
  <td><b>${esc(d.name||'待匹配')}</b></td><td>${esc(d.course||'课程未选')}</td><td>${esc(d.progress||'未填进度')}</td>
  <td>${date.slice(0,10)} <span>${date.slice(11)}</span></td><td>${elapsed(d.minutes)}</td>
  <td class="notes">${esc(d.content?.slice(0,70))}${d.err&&!inTrash?`<p class="errline">${esc(b==='待选学号'?'有同名学生，请点「选择学号」核对教务档案':d.err)}</p>`:''}</td>
@@ -79,24 +78,87 @@ async function moveLocalItem(snapshot,restore){
    toast(restore?'已恢复到「'+(snapshot.trashFrom==='unknown'?'需查证':'草稿')+'」':'已移入本机回收站，可随时恢复')
  })
 }
+function progressPicker(d){
+ const marks=Array.from({length:11},(_,i)=>'<button type="button" tabindex="-1" data-step="'+i*10+'">'+(i?i*10+'%':'未选')+'</button>').join('');
+ return `<div class="fullrow progressPicker">
+   <input type="hidden" name="progress" value="${esc(d.progress||'')}">
+   <div class="row progressTop">
+     <label for="draft-range">项目进度</label><output for="draft-range"></output>
+     <span class="subtle" id="range-help">10% 立项 · 100% 结项</span>
+     <button type="button" class="skipProgress" aria-pressed="false">不适用 N/A</button>
+   </div>
+   <div class="progressScale">
+     <input id="draft-range" type="range" min="0" max="100" step="10" value="0" aria-describedby="range-help">
+     <div class="progressTicks">${marks}</div>
+   </div>
+ </div>`
+}
+function markRequired(field,required=true){
+ const label=field.labels[0];
+ let star=label.querySelector('.requiredStar');
+ if(required&&!star){
+   star=document.createElement('span');
+   star.className='requiredStar';star.textContent='*';star.setAttribute('aria-hidden','true');
+   label.prepend(star)
+ }
+ if(!required)star?.remove();
+ field.setAttribute('aria-required',String(required))
+}
+function setupDraftProgress(frozen){
+ const picker=$('#edit-fields .progressPicker'),value=editField('progress'),range=picker.querySelector('input[type=range]');
+ const skip=picker.querySelector('.skipProgress'),output=picker.querySelector('output'),steps=picker.querySelectorAll('[data-step]');
+ function paint(){
+   const raw=value.value,pct=/^(?:[1-9]0|100)%$/.test(raw)?parseInt(raw):0;
+   range.value=String(pct);
+   range.setAttribute('aria-valuetext',raw==='N/A'?'不适用':raw||'未选择');
+   picker.style.setProperty('--filled',pct+'%');
+   picker.classList.toggle('finished',pct===100);
+   output.textContent=raw||'未选择';
+   skip.setAttribute('aria-pressed',String(raw==='N/A'));
+   for(const step of steps)step.classList.toggle('current',raw!=='N/A'&&Number(step.dataset.step)===pct);
+   if(!frozen)markRequired(editField('type'),needsProjectType({course:editField('course').value,progress:raw}))
+ }
+ paint();
+ if(frozen){
+   range.disabled=skip.disabled=true;
+   for(const step of steps)step.disabled=true;
+   return
+ }
+ for(const key of ['name','date','course','minutes','content','homework','verified']){
+   const field=editField(key);if(field)markRequired(field)
+ }
+ markRequired(range);
+ function update(raw){
+   value.value=raw;
+   value.dispatchEvent(new Event('change',{bubbles:true}))
+ }
+ const setPercent=n=>update(n==='0'?'':n+'%');
+ range.addEventListener('input',()=>setPercent(range.value));
+ for(const step of steps)step.addEventListener('click',()=>setPercent(step.dataset.step));
+ skip.addEventListener('click',()=>update(value.value==='N/A'?'':'N/A'));
+ value.addEventListener('change',paint);
+ editField('course').addEventListener('change',paint)
+}
 function editDraft(d){
  if(!d)fail('草稿已变更，请重新打开');
  const existing=draftBy(d.id),frozen=d.status!=='draft',e=eventBy(d.eventKey);
  const choose=(label,k,opts)=>`<label>${label}<select name="${k}">${option('','暂未选择',d[k])}${optList([...new Set([...opts,d[k]].filter(Boolean))],d[k])}</select></label>`;
  const area=(s,k)=>formField(s,k,d[k],'',true,true);
- pop(frozen?'上课记录':existing?'编辑草稿':'新建草稿',`<div class="hint">${esc(owner)}老师 · ${esc(d.student||'提交前按完整姓名匹配教务档案')}</div>
+ pop(frozen?'上课记录':existing?'编辑草稿':'新建草稿',`<div class="hint">${esc(owner)}老师 · ${esc(d.student||'提交前按完整姓名匹配教务档案')}${frozen?'':'<span class="draftLegend"><span class="requiredStar" aria-hidden="true">*</span>提交时必填</span>'}</div>
  ${e?`<p class="hint">日历 · ${esc(e.name||e.title)}　<span id="event-clock">${zoneName(displayZone)} ${displayTime(e.start)}</span>　${e.minutes} 分钟　${eventStatus(e)[0]} ${!frozen&&!e.cancelled&&!e.skipped&&!e.missing?action('adopt',e.source==='manual'?'采用预约时间、姓名和课程':'采用日历时间和姓名','','link'):''}</p>`:''}
  <div id="edit-fields" class="formgrid">${formField('学生姓名','name',d.name,'maxlength="80" list="names"')}<datalist id="names">${optList([...new Set(state.history.map(r=>r.name))])}</datalist>
  ${LessonTime.field()}
  ${choose('课程','course',courses)}${formField('上课时长（分钟）','minutes',d.minutes||'','type="number" min="1" max="1440"')}
- ${choose('进度 · 10% 为立项','progress',progressList)}${choose('立项 / 结项项目类型','type',[defaultProjectType,'桌面游戏','N/A'])}
+ ${progressPicker(d)}
+ ${choose('立项 / 结项项目类型','type',[defaultProjectType,'桌面游戏','N/A'])}
  ${d.issue?`<label class="inline fullrow warn"><input type="checkbox" name="verified">${esc(d.issue)} · 已核对并接受当前填写内容</label>`:''}
- ${!frozen?`<div class="row fullrow">${action('reference','沿用该学生最近的课程和进度','','link')}<span id="ref" class="subtle"></span></div>`:''}
+ ${!frozen?`<div class="row draftReference">${action('reference','沿用该学生最近的课程和进度','','link')}<span id="ref" class="subtle"></span></div>`:''}
  ${area('本节课内容','content')}${area('作业布置','homework')}
  <details class="fullrow" ${d.note||d.last||d.next?'open':''}><summary>完成情况、下次安排与备注</summary>${area('上节课作业完成情况','last')}${area('下节课安排','next')}${area('备注 · 不显示在打卡图','note')}</details></div>
  <div class="row bottom">${existing&&!frozen?action('remove','删除草稿',d.id,'bad'):''}<span class="push"></span>${action('close',frozen?'关闭':'取消')}${!frozen?action('save-draft','保存草稿','','primary'):''}</div>`,'edit');
  editing={...d,version:existing?.updated||null};
  LessonTime.draft($('#edit-fields'),d.start,e?.start);
+ setupDraftProgress(frozen);
  if(frozen){$$('#edit-fields [name]').forEach(x=>x.disabled=true);return}
  PhrasePicker.local($('#edit-fields'));
  const type=editField('type'),course=editField('course');

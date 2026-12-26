@@ -81,7 +81,8 @@
 .query svg{position:absolute;top:9px;left:11px;color:var(--muted)}
 .queries select{min-width:108px}
 .queries button.link{font-size:12px}
-.ledger .grid-scroll{margin:0}
+.ledger .grid-scroll{margin:0;scrollbar-width:none}
+.ledger .grid-scroll::-webkit-scrollbar:horizontal{height:0}
 .ledger .empty{border:0}
 .ledger .lessonRows{text-align:left;width:100%;font-size:13px}
 .lessonRows th{font-weight:500;background:color-mix(in srgb,var(--soft) 68%,var(--panel));font-size:12px;border-radius:0;border-block:1px solid var(--line);padding:11px 13px}
@@ -100,7 +101,9 @@
 .lessonRows .feedback{max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis;padding:3px 0;background:none;border:0;text-align:left;font-weight:400;color:var(--muted)}
 .lessonRows button.icon{padding:6px}
 .lessonRows .row{gap:4px;flex-wrap:nowrap}
-.paging{padding:17px 24px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.paging{flex-wrap:wrap;gap:10px;padding:17px 24px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.paging .row{flex-wrap:wrap}
+#app #ledgerSize{width:auto;min-width:106px;min-height:31px;height:31px;padding:4px 9px;font-size:12px;margin-right:6px}
 .paging button{padding:6px 9px;min-width:31px;height:31px;font-size:12px}
 .detailNote{padding:13px 0;line-height:1.85;border-bottom:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
 .detailNote b{font-size:12px;color:var(--muted)}
@@ -252,10 +255,22 @@ button.classToneCustom{--tone:color-mix(in srgb,#bd4776 69%,var(--text))}
 .classTabs b{font-size:12px;background:var(--soft);border-radius:5px;padding:1px 5px}
 .classTabs .sel b{background:var(--accent);color:var(--ink)}
 .classRoster{margin-top:14px;max-height:46vh;overflow:auto}
-label.classRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-direction:row;color:var(--text);font-size:14px;padding:9px 2px;border-bottom:1px solid var(--line);margin:0}
+.classRow{display:grid;grid-template-columns:minmax(96px,1.25fr) repeat(3,minmax(112px,1fr)) minmax(148px,1.15fr);align-items:center;gap:12px;color:var(--text);font-size:14px;padding:9px 2px;border-bottom:1px solid var(--line);margin:0}
 .classRow span{overflow-wrap:anywhere}
 .classRow small{margin-left:8px}
-.classRow select{width:min(46%,210px);flex-shrink:0;padding:7px 10px;font-size:13px}
+.classRow label{min-width:0;font-size:12px;color:var(--muted);margin:0}
+.classRow select,.classRow input{width:100%;min-width:0;padding:7px 9px;font-size:13px}
+@media(max-width:790px){.classRow{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.classRow>span{grid-column:1/-1}}
+.studentIdentity{display:grid;min-width:0;text-align:left;gap:2px}
+.studentTrack{display:block;font-size:11px;font-weight:450;line-height:1.55;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.matrix .studentTrack{margin-top:2px}
+.row.directionTabs{padding:0 24px 12px;column-gap:20px;row-gap:6px;align-items:center}
+.row.directionTabs button{border:none;border-bottom:2px solid transparent;background:none;padding:4px 0 7px;border-radius:0;color:var(--muted);font-size:14px;gap:7px}
+.row.directionTabs button:is(.sel,:hover){color:var(--accent)}
+.row.directionTabs button.sel{border-color:currentColor;font-weight:650}
+.row.directionTabs b{font-size:12px;font-weight:500}
+@media(max-width:1350px){.row.directionTabs{padding-inline:16px}}
+@media(max-width:900px){.row.directionTabs{padding-inline:12px;column-gap:14px}}
 .addClass{margin-top:14px}
 .addClass input{flex:1}
 @media(max-width:1360px){
@@ -606,3 +621,102 @@ label.classRow{display:flex;align-items:center;justify-content:space-between;gap
 .draftRows .smallgap button{white-space:nowrap}
 .draftRows .smallgap .icon{padding:4px}
 .draftRows th:first-child:not(.draftPick),.draftRows td:first-child:not(.draftPick){padding-left:12px}
+
+/* Completion is a property of an individual lesson, including the board detail view. */
+.pbar.complete b,.meter.complete{color:var(--good)}
+.pbar.complete i{background:var(--good)}
+.ledgerFilters{padding:0 24px 16px;gap:16px}
+.ledgerFilters .classTabs{margin:0;flex:1 1 300px}
+.ledgerFilters button{white-space:nowrap;font-size:13px}
+.ledgerFilters .progressTabs button{gap:7px;border-radius:7px;padding:7px 12px}
+.progressTabs b{font-size:12px;font-variant-numeric:tabular-nums}
+.progressTabs [data-v="done"].sel{color:var(--good)}
+@media(max-width:1350px){.ledgerFilters{padding:0 16px 14px;gap:10px}}
+@media(max-width:900px){.ledgerFilters{padding:0 12px 12px}.ledgerFilters .classTabs{flex-basis:100%}}
+
+/* Keep the student filters with their table, using the lesson ledger's toolbar. */
+#matrix{padding:0;overflow:hidden;scroll-margin-top:20px}
+#matrix .student-tools{flex-wrap:wrap}
+#matrix .student-tools select{max-width:min(195px,100%)}
+#matrix .boardPicks{flex:1 1 720px;gap:16px;min-width:0}
+#matrix .ledgerFilters .attention{margin-left:auto;min-width:0;height:auto}
+#matrix .grid-scroll{margin:0;scrollbar-width:none}
+#matrix .grid-scroll::-webkit-scrollbar:horizontal{height:0}
+#matrix th{border-radius:0;border-block:1px solid var(--line);background:color-mix(in srgb,var(--soft) 68%,var(--panel))}
+#matrix .empty{border:0}
+#matrix .student-tools #find{padding-left:33px}
+@media(max-width:1350px){#matrix .boardPicks{gap:10px}}
+@media(max-width:960px){#matrix .ledgerFilters .attention{margin-left:0}}
+#matrix .boardPicks{align-items:flex-start}
+#matrix .classTabs{padding-top:1px}
+@media(max-width:1450px){
+ #matrix .boardPicks{flex-basis:900px;gap:10px}
+ #matrix .ledgerFilters{align-items:flex-start}
+ #matrix .ledgerFilters .attention{margin-left:0}
+ #matrix .classTabs button{padding-inline:8px}
+}
+@media(max-width:960px){#matrix .student-tools .query #find{width:100%}}
+
+/* Draft fields are required for submitting. Partial drafts can still be saved. */
+#edit-fields .requiredStar,.draftLegend .requiredStar{color:var(--bad);font-size:15px;line-height:1;margin-right:4px;font-weight:700}
+.draftLegend{margin-left:10px;white-space:nowrap}
+.progressPicker{--knob:var(--accent);min-width:0}
+.progressPicker.finished{--knob:var(--good)}
+.progressTop{gap:10px;align-items:center}
+.progressTop output{font-weight:700;color:var(--knob);font-size:14px}
+.progressTop .skipProgress{margin-left:auto;font-size:12px;color:var(--muted);padding:5px 10px;border-radius:7px}
+.progressTop .skipProgress[aria-pressed=true]{color:var(--accent);background:var(--trans);border-color:var(--accent)}
+.progressScale{margin:2px 6px 0;position:relative}
+#edit-fields #draft-range{
+ display:block;width:100%;height:32px;appearance:none;padding:0;margin:0;border:0;background:transparent;box-shadow:none;
+ cursor:pointer;touch-action:pan-y;outline-offset:1px
+}
+#draft-range::-webkit-slider-runnable-track{
+ height:10px;border-radius:10px;background:
+ linear-gradient(to right,transparent var(--filled),color-mix(in srgb,var(--panel) 83%,transparent) var(--filled)),
+ linear-gradient(90deg,#5764ed,#3383ee 35%,#06a9ba 70%,#079762)
+}
+#draft-range::-webkit-slider-thumb{
+ appearance:none;margin-top:-5px;width:20px;height:20px;border-radius:50%;
+ background:var(--panel);border:4px solid var(--knob);box-shadow:0 1px 4px #18245336;transition:box-shadow .16s,border-color .16s
+}
+#draft-range:is(:hover,:focus-visible)::-webkit-slider-thumb{box-shadow:0 0 0 5px var(--trans),0 1px 4px #18245336}
+#draft-range::-moz-range-track{background:var(--soft);height:10px;border-radius:10px}
+#draft-range::-moz-range-progress{background:linear-gradient(90deg,#5764ed,#238ce2,var(--knob));height:10px;border-radius:10px}
+#draft-range::-moz-range-thumb{width:12px;height:12px;background:var(--panel);border:4px solid var(--knob);border-radius:50%}
+#draft-range:disabled{cursor:default}
+.progressTicks{display:flex;align-items:center;justify-content:space-between;margin:-3px -6px 0}
+.progressTicks button{width:32px;font-size:12px;padding:3px 0;color:var(--muted);border:0;background:transparent;border-radius:5px;font-weight:450}
+.progressTicks button.current,.progressTicks button:hover:not(:disabled){color:var(--knob);background:var(--trans);font-weight:650}
+#edit-fields .draftReference{align-self:end;min-height:39px;gap:2px}
+@media(max-width:520px){
+ .progressTicks button{font-size:11px;width:27px}
+ .progressTop #range-help{order:5;width:100%}
+ .progressTop{gap:6px}
+}
+@media(max-width:400px){.progressTicks button:nth-child(even){display:none}}
+
+/* 同步、试填与提交共用轻量任务窗口 */
+.box.taskBox{position:relative;width:min(440px,calc(100vw - 32px));padding:20px 22px;outline:none;--task-color:var(--accent)}
+.taskBox>.between{padding-right:84px;min-height:30px}
+.taskBox>.between h3{margin:0;font-size:16px}
+#jobend>[data-do]{position:absolute;top:19px;right:20px;font-size:13px;min-height:30px;padding:5px 10px}
+#jobend>.icon{padding:6px;right:15px}
+#use-student{margin-top:12px}
+.taskBox[data-outcome=success]{--task-color:var(--good)}
+.taskBox[data-outcome=warning]{--task-color:var(--warn)}
+#task-progress{display:block;width:100%;height:8px;margin:15px 0 10px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:var(--soft);accent-color:var(--task-color)}
+#task-progress::-webkit-progress-bar{background:transparent}
+#task-progress::-webkit-progress-value{background:var(--task-color);border-radius:8px;transition:width .22s ease-out}
+#task-progress::-moz-progress-bar{background:var(--task-color);border-radius:8px}
+#task-progress:indeterminate{background:linear-gradient(90deg,transparent,var(--accent),transparent) no-repeat 0 0/55% 100% var(--soft);animation:task-wait 1.2s ease-in-out infinite alternate}
+@keyframes task-wait{from{background-position:-110% 0}to{background-position:210% 0}}
+@media(prefers-reduced-motion:reduce){
+ #task-progress:indeterminate{animation:none;background-position:center}
+ #task-progress::-webkit-progress-value{transition:none}
+}
+#stage{font-size:13px;line-height:1.6;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.taskBox[data-outcome] #stage{color:var(--task-color)}
+#task-details{margin-top:8px;font-size:13px}
+#task-details summary{display:list-item;cursor:pointer;color:var(--muted)}
+#task-details .log{margin:8px 0 0;overflow-wrap:anywhere}
