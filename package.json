@@ -1,6 +1,6 @@
 {
   "name": "maxs-lessons",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "private": true,
   "description": "课录 · 麦壳思教学工作台",
   "engines": { "node": ">=24" },
