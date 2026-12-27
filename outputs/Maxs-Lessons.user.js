@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         课录 · 麦壳思教学工作台
 // @namespace    local.maxs.lessons
-// @version      2.8.1
+// @version      2.8.3
 // @updateURL    https://raw.githubusercontent.com/ziwuxin1/maxs-lessons/main/outputs/Maxs-Lessons.meta.js
 // @downloadURL  https://raw.githubusercontent.com/ziwuxin1/maxs-lessons/main/outputs/Maxs-Lessons.user.js
 // @description  整页上课记录、学生报名班型与分组、跨页多选、中美时区切换、学生拼音搜索、UE5 课程常用句、学生看板、每周固定约课、手机日历订阅、Google 约课日历、草稿箱、打卡图与深色模式
@@ -21,7 +21,7 @@
 'use strict';
 if(window.top!==window.self)return;
 const OFFLINE=false;
-const RELEASE={"version":"2.8.1"};
+const RELEASE={"version":"2.8.3"};
 /*! Toneless Han character and surname readings derived from pinyin-pro 3.29.5,
  * https://github.com/zh-lx/pinyin-pro (dict1.mjs, surname.mjs).
  * MIT License
@@ -2202,7 +2202,8 @@ const Card = (() => {
     canvas.width = W * scale;
     canvas.height = H * scale;
     ctx.scale(scale, scale);
-    const white = '#eff5ff', blue = '#76b9ff', accent = '#43a3ff';
+    // 打卡图固定使用亮色，独立于工作台和系统主题。
+    const ink = '#142744', blue = '#1d40ad', accent = '#2052bd', muted = '#50627e';
     function box(x, y, w, h, fill, r = 0) {
       ctx.fillStyle = fill;
       if (r && ctx.roundRect) {
@@ -2228,37 +2229,43 @@ const Card = (() => {
       if (!drawn) {
         ctx.save(); ctx.transform(1.6, 0, -0.25, 1, 0, 0);
         ctx.font = '900 20px Arial, sans-serif';
-        ctx.fillStyle = 'white'; ctx.fillText('MAXs', 0, 7); ctx.restore();
+        ctx.fillStyle = blue; ctx.fillText('MAXs', 0, 7); ctx.restore();
       }
-      if (!drawn || ratio <= 9) text('麦壳思游戏教育', 123, 6, 15, '#ffffff', 500);
+      if (!drawn || ratio <= 9) text('麦壳思游戏教育', 123, 6, 15, blue, 500);
       ctx.restore();
     }
     if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(0, 0, W, H, 12); ctx.clip(); }
-    box(0, 0, W, H, '#181a1b');
-    box(0, 0, W, head, '#1d40ad');
+    // 先在透明画布上绘制两处标识，按原图的透明度着蓝色，避免白色字标融入浅底。
+    ctx.save();
     brand(32, 35, 1);
-    text('L E S S O N   F E E D B A C K   ·   课 堂 反 馈', 32, 85, 14, '#d7eaff', 500);
-    label.lines.forEach((line, i) => text(line, 32, 135 + 36 * i, label.size, white, 700));
+    brand(32, foot + 26, 0.8);
+    ctx.globalCompositeOperation = 'source-in';
+    box(0, 0, W, H, blue);
+    ctx.globalCompositeOperation = 'destination-over';
+    box(0, 0, W, head, '#f5f8ff');
+    box(0, head, W, foot - head, '#ffffff');
+    box(0, foot, W, 53, '#edf3ff');
+    ctx.restore();
+    text('L E S S O N   F E E D B A C K   ·   课 堂 反 馈', 32, 85, 14, accent, 500);
+    label.lines.forEach((line, i) => text(line, 32, 135 + 36 * i, label.size, ink, 700));
     box(32, head - 69, 50, 5, '#f7b74e');
-    text(date, 32, head - 31, 17, '#e3f2ff');
+    text(date, 32, head - 31, 17, muted);
     info.forEach((f, i) => {
       const x = i ? 294 : 32;
-      box(i ? 262 : 0, head, i ? 263 : 262, meta, i ? '#1e2224' : '#1c2021');
-      text(i ? '课程' : '授课老师', x, head + 33, 14, '#bfc6cc');
+      box(i ? 262 : 0, head, i ? 263 : 262, meta, i ? '#edf3ff' : '#e6efff');
+      text(i ? '课程' : '授课老师', x, head + 33, 14, muted);
       f.lines.forEach((line, j) => text(line, x, head + 61 + j * 25, f.size, blue, 700, 200));
     });
     text('作品集进度', 32, body + 40, 15, accent, 700);
-    box(32, body + 54, 391, 12, '#262a2d', 6);
-    if (progress) box(32, body + 54, 391 * progress / 100, 12, '#2149c0', 6);
-    text(progress === null ? 'N/A' : progress + '%', 435, body + 68, 20, '#9bc9ff', 500);
+    box(32, body + 54, 391, 12, '#e2eafa', 6);
+    if (progress) box(32, body + 54, 391 * progress / 100, 12, '#3063df', 6);
+    text(progress === null ? 'N/A' : progress + '%', 435, body + 68, 20, blue, 500);
     for (const s of sections) {
-      box(32, s.y, 3, s.h, '#2046b5');
+      box(32, s.y, 3, s.h, accent);
       text(s.title, 50, s.y + 17, 15, accent, 700);
-      s.lines.forEach((line, index) => text(line, 50, s.y + 47 + 27 * index, 17, '#eef2f4'));
+      s.lines.forEach((line, index) => text(line, 50, s.y + 47 + 27 * index, 17, ink));
     }
-    box(0, foot, W, 53, '#061e52');
-    brand(32, foot + 26, 0.8);
-    text('和做游戏的人学游戏', 356, foot + 32, 15, '#ffcc58', 500);
+    text('和做游戏的人学游戏', 356, foot + 32, 15, blue, 500);
     return new Promise((resolve, reject) => {
       canvas.toBlob(b => b ? resolve(b) : reject(Error('无法生成 PNG，请缩短文字或更换浏览器')), 'image/png');
     });
@@ -4681,7 +4688,13 @@ async function runTask(title,fn,remaining=[]){
      const current=draftBy(q.id);
      if(current&&JSON.stringify(current)===JSON.stringify(q)&&!blocker(current))selection.add(q.id)
    }
-   render(true)
+   render(true);
+   if(result?.autoClose&&!result.warning){
+     // 只关闭本次回执，手动关闭或定时任务收起后可能已有新弹窗。
+     setTimeout(()=>{
+       if(popup==='finished'&&$('#pop').contains(box))closePopup()
+     },2000)
+   }
  }
 }
 function scanAll(){return runTask('同步学生记录',async()=>{
@@ -4776,7 +4789,8 @@ async function processBatch(queue,automatic=false){
    noteTask('共 '+queue.length+' 条　已确认 '+completed+'　待查证 '+unknown+'　已跳过 '+skipped+'　未处理 '+remaining.length);
    if(remaining.length)noteTask('尚未处理的课时保留在草稿箱，未变更且可提交的仍会勾选。')
  }
- return {message:'已确认 '+completed+' / '+queue.length+' 条'+(skipped?'，跳过 '+skipped+' 条':''),warning:skipped>0}
+ return {message:'已确认 '+completed+' / '+queue.length+' 条'+(skipped?'，跳过 '+skipped+' 条':''),
+   warning:skipped>0,autoClose:completed===queue.length&&!task.signal.aborted}
  },remaining)
 }
 function recordTrial(d,message){

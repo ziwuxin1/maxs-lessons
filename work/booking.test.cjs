@@ -99,7 +99,60 @@ test('定时到点只触发一次，未下课不提交，经过模拟回执转�
  w.setMocks({frame:async()=>({}),read:async()=>[],fill:async d=>d,submit:async(d,doc,sig,check)=>{check();submissions++;return {record:{...d}}}});
  audit();w.Date.now=()=>rows()[0].start+3500000;w.timer();await wait(25);assert.equal(submissions,0);
  w.Date.now=()=>rows()[0].start+3600000;w.timer();await wait(50);assert.equal(submissions,1,$('#toast').textContent+$('#pop').textContent);
- assert.equal(state().drafts[0].status,'done');w.Date.now=()=>rows()[0].start+3700000;w.timer();await wait(10);assert.equal(submissions,1)
+ assert.equal(state().drafts[0].status,'done');assert.equal($('#pop').hidden,true);
+ w.Date.now=()=>rows()[0].start+3700000;w.timer();await wait(10);assert.equal(submissions,1)
+});
+
+// Exercise the actual review, task dialog and batch code without a portal connection.
+async function submitDrafts(t,count,outcome='success'){
+ const drafts=Array.from({length:count},(_,i)=>({...history[0],id:String(i),name:'模拟同学'+i,
+   status:'draft',updated:1,start:boundary-(i+2)*3600000}));
+ const storage=new Map([[key(teacher),JSON.stringify({events:[],history:[],drafts,prefs:{}})]]);
+ const env=open(t,{storage}),{w,tab,click,$}=env;
+ Object.defineProperty(w.navigator,'locks',{value:{request:async(k,opts,fn)=>fn(true)}});
+ w.setMocks({frame:async()=>({}),read:async()=>[],fill:async d=>{
+   if(outcome==='skip'&&d.id==='0')throw Error('课程已锁定');
+   return d
+ },submit:async(d,doc,signal,check)=>{
+   check();
+   if(outcome==='unknown')throw Error('没有回执');
+   return {record:{...d}}
+ }});
+ t.mock.timers.enable({apis:['setTimeout']});
+ tab('draft');
+ click('[data-do="select-ready"]');click('[data-do="batch"]');click('[data-do="commit"]');
+ await new Promise(setImmediate);
+ assert.ok($('#jobend [data-do="close"]'),$('#pop').textContent);
+ return env
+}
+for(const count of [1,2])test('提交 '+count+' 条全部成功后短暂显示结果，自动关闭并恢复工作台',async t=>{
+ const {$,state}=await submitDrafts(t,count);
+ assert.deepEqual(state().drafts.map(d=>d.status),Array(count).fill('done'));
+ t.mock.timers.tick(1000);
+ assert.equal($('#pop').hidden,false);
+ t.mock.timers.tick(1000);
+ assert.equal($('#pop').hidden,true);
+ assert.equal($('#app').inert,false);
+ assert.equal($('#pop').childElementCount,0)
+});
+for(const [reason,statuses] of [['skip',['draft','done']],['unknown',['draft','unknown']]]){
+ test('保留有跳过或待查证记录的结果弹窗 '+reason,async t=>{
+   const {$,state}=await submitDrafts(t,2,reason);
+   assert.deepEqual(state().drafts.map(d=>d.status),statuses);
+   t.mock.timers.tick(10000);
+   assert.equal($('#pop').hidden,false);
+   assert.ok($('#jobend [data-do="close"]'))
+ })
+}
+test('手动关闭提交结果后，旧计时器不会关闭新的同步结果',async t=>{
+ const {$,click,tab}=await submitDrafts(t,1);
+ click('#jobend [data-do="close"]');tab('records');click('[data-do="scan"]');
+ await new Promise(setImmediate);
+ const result=$('#pop [role="dialog"]');
+ assert.ok(result&&$('#jobend [data-do="close"]'));
+ t.mock.timers.tick(10000);
+ assert.equal($('#pop').hidden,false);
+ assert.equal($('#pop [role="dialog"]'),result)
 });
 test('错过超过半小时的定时提交不补交',async t=>{
  const {audit,w,state,rows}=schedule(t);audit();

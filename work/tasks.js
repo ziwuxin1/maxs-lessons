@@ -102,7 +102,13 @@ async function runTask(title,fn,remaining=[]){
      const current=draftBy(q.id);
      if(current&&JSON.stringify(current)===JSON.stringify(q)&&!blocker(current))selection.add(q.id)
    }
-   render(true)
+   render(true);
+   if(result?.autoClose&&!result.warning){
+     // 只关闭本次回执，手动关闭或定时任务收起后可能已有新弹窗。
+     setTimeout(()=>{
+       if(popup==='finished'&&$('#pop').contains(box))closePopup()
+     },2000)
+   }
  }
 }
 function scanAll(){return runTask('同步学生记录',async()=>{
@@ -197,7 +203,8 @@ async function processBatch(queue,automatic=false){
    noteTask('共 '+queue.length+' 条　已确认 '+completed+'　待查证 '+unknown+'　已跳过 '+skipped+'　未处理 '+remaining.length);
    if(remaining.length)noteTask('尚未处理的课时保留在草稿箱，未变更且可提交的仍会勾选。')
  }
- return {message:'已确认 '+completed+' / '+queue.length+' 条'+(skipped?'，跳过 '+skipped+' 条':''),warning:skipped>0}
+ return {message:'已确认 '+completed+' / '+queue.length+' 条'+(skipped?'，跳过 '+skipped+' 条':''),
+   warning:skipped>0,autoClose:completed===queue.length&&!task.signal.aborted}
  },remaining)
 }
 function recordTrial(d,message){

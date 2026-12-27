@@ -40,12 +40,13 @@ function fakeDirectory() {
   return dir;
 }
 function create(memory = new Map(),dir = fakeDirectory()) {
-  const text=[], downloads=[], canvases=[], clips=[], drawings=[],images=[];
+  const text=[], downloads=[], canvases=[], clips=[], drawings=[],images=[],rects=[];
   const ctx = {
     measureText:s=>({width:Array.from(s).length*17}),
-    fillText:(s,x,y,max)=>text.push({s,x,y,max}),
+    fillText(s,x,y,max){text.push({s,x,y,max,color:this.fillStyle})},
     drawImage:(...a)=>drawings.push(a),
-    fillRect(){},scale(){},translate(){},transform(){},beginPath(){},roundRect(){},clip(){},fill(){},save(){},restore(){}
+    fillRect(x,y,w,h){rects.push({x,y,w,h,color:this.fillStyle})},
+    scale(){},translate(){},transform(){},beginPath(){},roundRect(){},clip(){},fill(){},save(){},restore(){}
   };
   const document = {
     baseURI:'https://example.test/',
@@ -83,8 +84,30 @@ function create(memory = new Map(),dir = fakeDirectory()) {
     ClipboardItem:class {constructor(data){Object.assign(this,data);}}
   };
   const card=vm.runInNewContext("'use strict';\n"+src+'\nCard;',env);
-  return {card,text,downloads,canvases,clips,drawings,images,dir,env};
+  return {card,text,downloads,canvases,clips,drawings,images,dir,env,rects};
 }
+function luminance(hex) {
+  const [r,g,b]=hex.slice(1).match(/../g).map(s=>parseInt(s,16)/255)
+    .map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+  return 0.2126*r+0.7152*g+0.0722*b;
+}
+test('课堂反馈的页头、信息栏、正文和页脚始终为亮色，文字在各自底色上清晰可读',async()=>{
+  for(const dark of [false,true]){
+    const {env,card,text,rects}=create();
+    env.matchMedia=env.window.matchMedia=()=>({matches:dark});
+    env.isDark=()=>dark;
+    await card.render(sample);
+    for(const s of [sample.name,'授课老师',sample.teacher,'课程',sample.course,'作品集进度','90%',
+      '本次上课内容',sample.content,'本次作业',sample.homework,'和做游戏的人学游戏']){
+      const label=text.find(t=>t.s===s);
+      assert.ok(label,s);
+      const {x,y}=label;
+      const bg=rects.findLast(r=>r.x<=x&&x<r.x+r.w&&r.y<=y&&y<r.y+r.h);
+      assert.ok(luminance(bg.color)>0.8,s+' 背景应为浅色');
+      assert.ok((luminance(bg.color)+0.05)/(luminance(label.color)+0.05)>=4.5,s+' 对比度不足');
+    }
+  }
+});
 test('北京时间、日期换日、进度、标准尺寸、未披露私密字段',async()=>{
   const {card,text,canvases}=create();
   assert.equal(await card.render(sample),png);
