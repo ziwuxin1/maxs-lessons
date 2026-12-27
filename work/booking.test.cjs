@@ -14,7 +14,7 @@ const history=[{teacher,name:'模拟学生',course:'项目二',start:Date.parse(
 const initial=JSON.stringify({events,drafts:[],history,prefs:{}});
 const key=name=>'krecord-v1:'+encodeURIComponent(name)+':workspace';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-function open(t,{storage=new Map(),name=teacher,now=boundary}={}){
+function open(t,{storage=new Map(),name=teacher,now=boundary,phoneFetch}={}){
   const dom=new JSDOM('<body><div id="app"><div class="topbar"><span class="who">'+name+'</span></div></div></body>',{
     url:'https://example.invalid/#/my',pretendToBeVisual:true,runScripts:'outside-only'
   });
@@ -27,6 +27,7 @@ function open(t,{storage=new Map(),name=teacher,now=boundary}={}){
   w.GM_setValue=(k,v)=>storage.set(k,v);
   w.GM_registerMenuCommand=()=>{};
   w.fetch=w.GM_xmlhttpRequest=()=>{unexpected.push('联网');throw Error('测试禁止联网')};
+  if(phoneFetch)w.fetch=phoneFetch;
   doc.addEventListener('submit',e=>{e.preventDefault();unexpected.push('提交')});
   w.addEventListener('error',e=>unexpected.push(e.message));
   // jsdom clicks cannot be trusted events. Patch only the in-memory test copy.
@@ -80,17 +81,130 @@ test('冲突回滚，指定审核时间，编辑后取消授权',async t=>{
  hit('close');audit('2026-07-01T18:30');assert.equal(state().drafts[0].approved.due,Date.parse('2026-07-01T10:30Z'));
  hit('edit');hit('save-draft');assert.equal(state().drafts[0].approved,undefined)
 });
-test('手机订阅只含手动课时段及版本，不含姓名、备注、导入记录，取消后移除',async t=>{
+const phoneBase='https://zejnnlgdqrfzwesfewwb.supabase.co/functions/v1/lesson-feed/';
+const phoneKey=(name,field='phone')=>key(name).replace('workspace',field);
+function bindPhone(storage,name=teacher){
+ storage.set(phoneKey(name),JSON.stringify({teacher:name,write:(name===teacher?'a':'b').repeat(64),read:phoneBase+'mock.ics'}))
+}
+function phoneService(mode='private'){
+ const modes=[],published=[];
+ async function phoneFetch(url,opt){
+   const token=opt.headers['x-lesson-key'];
+   if(url===phoneBase+'mode'){
+     modes.push({method:opt.method,token,body:opt.body});
+     return {ok:true,text:async()=>typeof mode==='function'?mode(token):mode}
+   }
+   assert.equal(url,phoneBase+'publish');
+   published.push({token,...JSON.parse(opt.body)});
+   return {ok:true,text:async()=>'ok'}
+ }
+ return {modes,published,phoneFetch}
+}
+const flush=()=>new Promise(setImmediate);
+test('手机订阅首次查询默认匿名，只含手动课时段及版本，取消后移除',async t=>{
  const {rows,w,storage,click,hit}=schedule(t);
- const requests=[];
- storage.set(key(teacher).replace('workspace','phone'),JSON.stringify({teacher,write:'a'.repeat(64),read:'https://zejnnlgdqrfzwesfewwb.supabase.co/functions/v1/lesson-feed/mock.ics'}));
- w.fetch=async(url,opt)=>{requests.push(JSON.parse(opt.body));return {ok:true,text:async()=>'ok'}};
+ const {published:requests,modes,phoneFetch}=phoneService();
+ bindPhone(storage);w.fetch=phoneFetch;
  click('.teacherBooking');hit('cancel-booking');await wait(10);
+ assert.deepEqual(modes,[{method:'POST',token:'a'.repeat(64),body:undefined}]);
+ assert.equal(requests[0].names,false);
  assert.equal(requests[0].items.length,2);
  assert.deepEqual(Object.keys(requests[0].items[0]).sort(),['id','minutes','seq','start','updated']);
  assert.doesNotMatch(JSON.stringify(requests),/模拟|私密|项目|预约/);
  hit('restore-booking');await wait(10);assert.equal(requests[1].items.length,3);
- assert.equal(requests[1].items[0].id,rows()[0].key.slice(7))
+ assert.equal(requests[1].items[0].id,rows()[0].key.slice(7));assert.equal(modes.length,1)
+});
+test('手机订阅升级沿用服务器具名授权，已有回执也按原版本刷新，只发有效手动课姓名',async t=>{
+ const {storage,state,rows}=schedule(t);
+ const data=state(),first=rows()[0];
+ Object.assign(data.events.find(e=>e.key===first.key),{name:'  模拟   甲 · S12345 · 班级',student:'模拟甲 · S12345 · 班级'});
+ data.events.push({...first,key:'manual:skipped',name:'跳过',skipped:true},{...first,key:'manual:gone',missing:true},
+   {...first,key:'google:private',source:'google',name:'外部'});
+ storage.set(key(teacher),JSON.stringify(data));storage.set(phoneKey(teacher,'phoneAck'),data.phoneRevision);
+ bindPhone(storage);
+ const {published,modes,phoneFetch}=phoneService('named');
+ const a=open(t,{storage,phoneFetch});await flush();
+ assert.equal(a.state().phoneNames,true);
+ assert.equal(published[0].revision,data.phoneRevision);
+ assert.equal(a.state().phoneRevision,data.phoneRevision);
+ assert.equal(published[0].names,true);
+ assert.deepEqual(published[0].items.map(e=>e.name),['模拟 甲','模拟学生','模拟学生']);
+ assert.deepEqual(Object.keys(published[0].items[0]).sort(),['id','minutes','name','seq','start','updated']);
+ assert.doesNotMatch(JSON.stringify(published),/S12345|班级|私密内容|项目二|外部/);
+ const b=open(t,{storage,phoneFetch});await flush();
+ b.tab('calendar');b.click('[data-do="phone-open"]');
+ assert.equal(b.$('[data-do=phone-names]').getAttribute('aria-checked'),'true');
+ assert.equal(modes.length,1);assert.equal(published.length,1)
+});
+test('旧版标签页改期后只同步了时间，新版仍按原版本补发姓名',async t=>{
+ const {storage,state}=schedule(t);
+ bindPhone(storage);
+ const {published,phoneFetch}=phoneService('named');
+ open(t,{storage,phoneFetch});await flush();
+ const changed=state();
+ changed.events[0].start+=60000;
+ changed.phoneRevision++;
+ storage.set(key(teacher),JSON.stringify(changed));
+ storage.set(phoneKey(teacher,'phoneAck'),changed.phoneRevision);
+ open(t,{storage,phoneFetch});await flush();
+ assert.equal(published.length,2);
+ assert.equal(published[1].revision,changed.phoneRevision);
+ assert.equal(published[1].items[0].name,'模拟学生')
+});
+test('手机订阅初始化时空设备与旧备份保留原始版本，避免覆盖云端新课表',async t=>{
+ for(const revision of [undefined,boundary-86400000]){
+   const storage=new Map([[key(teacher),JSON.stringify({...JSON.parse(initial),phoneRevision:revision})]]);
+   bindPhone(storage);
+   const {published,phoneFetch}=phoneService('named');
+   const a=open(t,{storage,phoneFetch});await flush();
+   assert.equal(a.state().phoneNames,true);
+   assert.equal(a.state().phoneRevision,revision);
+   assert.equal(published.length,1);assert.equal(published[0].revision,revision??1000000000001);
+   assert.deepEqual(published[0].items,[])
+ }
+});
+test('手机订阅开关立即更新已有预约，关闭清除姓名，另一标签重同步不再带姓名，也不改定时审核',async t=>{
+ const {storage,audit,state}=schedule(t);audit();const original=state();
+ bindPhone(storage);
+ const {published,phoneFetch}=phoneService();
+ const a=open(t,{storage,phoneFetch});await flush();
+ a.tab('calendar');a.click('[data-do=phone-open]');
+ assert.match(a.$('#pop').textContent,/彩色圆点和姓名/);
+ assert.match(a.$('#pop').textContent,/持有.*链接/);
+ a.click('[data-do=phone-names]');await flush();
+ assert.equal(published[1].names,true);assert.equal(published[1].items[0].name,'模拟学生');
+ const b=open(t,{storage,phoneFetch});await flush();b.tab('calendar');b.click('[data-do=phone-open]');
+ a.click('[data-do=phone-names]');await flush();
+ assert.ok(published[2].revision>published[1].revision&&published[1].revision>published[0].revision);
+ b.click('[data-do=phone-sync]');await flush();
+ assert.equal(published.length,4);
+ for(const p of published.slice(2)){assert.equal(p.names,false);assert.ok(p.items.every(e=>!('name' in e)))}
+ assert.equal(b.$('[data-do=phone-names]').getAttribute('aria-checked'),'false');
+ assert.deepEqual(state().events,original.events);assert.deepEqual(state().drafts,original.drafts)
+});
+test('手机订阅模式查询失败时不发布或覆盖，手动重试成功后同步',async t=>{
+ const {storage}=schedule(t);bindPhone(storage);
+ let mode='bad';
+ const {published,phoneFetch}=phoneService(()=>mode);
+ const a=open(t,{storage,phoneFetch});await flush();
+ assert.equal(a.state().phoneNames,undefined);assert.equal(published.length,0);
+ a.tab('calendar');a.click('[data-do=phone-open]');
+ assert.ok(a.$('[data-do=phone-names]').disabled);
+ mode='named';a.click('[data-do=phone-sync]');await flush();
+ assert.equal(published.length,1);assert.equal(published[0].names,true);
+ assert.equal(a.$('[data-do=phone-names]').getAttribute('aria-checked'),'true')
+});
+test('手机订阅切换教师时，迟到的模式查询不会写入其他账号',async t=>{
+ const {storage}=schedule(t);bindPhone(storage);bindPhone(storage,other);
+ storage.set(key(other),initial);
+ let release;const pending=new Promise(resolve=>{release=resolve});
+ const {published,phoneFetch}=phoneService(token=>token.startsWith('a')?pending:'private');
+ const a=open(t,{storage,phoneFetch});await flush();
+ a.doc.querySelector('.who').textContent=other;a.w.timer();
+ release('named');await flush();a.w.timer();await flush();
+ assert.equal(a.state().phoneNames,undefined);
+ assert.equal(JSON.parse(storage.get(key(other))).phoneNames,false);
+ assert.deepEqual(published.map(p=>[p.token,p.names,p.items.length]),[['b'.repeat(64),false,0]])
 });
 test('定时到点只触发一次，未下课不提交，经过模拟回执转已提交',async t=>{
  const {audit,state,w,rows,$}=schedule(t);
