@@ -332,6 +332,17 @@ button.classToneCustom{--tone:color-mix(in srgb,#bd4776 69%,var(--text))}
 .agendaItem .agendaState{color:var(--accent);justify-self:end}
 .agendaItem.skipped :is(time,b){text-decoration:line-through;color:var(--muted)}
 .agendaItem.skipped .agendaState{color:var(--muted)}.agendaItem.held .agendaState{color:var(--warn)}.agendaItem.sent .agendaState{color:var(--good)}
+.agendaPanel .event.teacherBooking,.agendaItem.studentRow b{
+ --student-ink:light-dark(oklch(43% .145 var(--student-hue)),oklch(87% .115 var(--student-hue)));
+ --student-tint:light-dark(oklch(95% .045 var(--student-hue)),oklch(29% .065 var(--student-hue)));
+ --student-edge:light-dark(oklch(65% .18 var(--student-hue)),oklch(74% .15 var(--student-hue)));
+ color:var(--student-ink);background:var(--student-tint);box-shadow:inset 3px 0 var(--student-edge)
+}
+.agendaPanel .event.teacherBooking:hover{outline-color:var(--student-edge)}
+.agendaPanel .event.teacherBooking small{opacity:1;color:inherit}
+.agendaPanel .event.teacherBooking .bookingState{float:right;margin-left:4px;font-weight:600;text-decoration:none}
+.agendaPanel .event.teacherBooking.skipped,.agendaItem.studentRow.skipped b{opacity:.7}
+.agendaItem.studentRow b{justify-self:start;max-width:100%;border-radius:5px;padding:4px 10px}
 @media(max-width:1200px){.agendaPanel .day{padding:6px}.agendaPanel .event{font-size:12px}.agendaToolbar.filters{padding:12px}.agendaTools{gap:10px}}
 @media(max-width:810px){.agendaItem{grid-template-columns:1fr 1.2fr 1fr;padding:13px;gap:7px}.agendaItem svg{display:none}.agendaItem b{grid-row:1;grid-column:1}.agendaItem .agendaState{grid-row:1;grid-column:3}.agendaItem time{grid-row:2;grid-column:2/4}.agendaItem span:first-child{grid-row:2}.agendaTotal{font-size:12px;margin-left:4px;padding-left:10px}.agendaToolbar h3{min-width:96px}.agendaFoot{padding:12px}}
 

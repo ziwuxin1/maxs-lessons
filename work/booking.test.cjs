@@ -44,6 +44,74 @@ function open(t,{storage=new Map(),name=teacher,now=boundary,phoneFetch}={}){
   return {doc,w,$,all,tab,click,active,zone,state,storage};
 }
 
+const bookingColor=(app,id)=>{
+ const el=app.$('[data-do="event"][data-v="'+id+'"]');
+ assert.ok(el,'预约应可见 '+id);
+ const hue=el.style.getPropertyValue('--student-hue');
+ assert.match(hue,/^\d+(\.\d+)?$/,'应使用学生颜色 '+id);
+ return hue
+};
+const colorLesson=(key,name,date,extra={})=>({key,name,title:'课题',source:'manual',course:'单项目',
+  start:Date.parse('2026-'+date+':00+08:00'),minutes:60,...extra});
+test('手动课表按全月份首次预约分色，月历、列表与登记状态保持一致',t=>{
+ const events=[
+   colorLesson('c','同学丙','07-07T11:00'),
+   colorLesson('a2','同学甲','07-13T10:00',{series:'repeat',course:'项目二'}),
+   colorLesson('a3','同学甲','08-03T10:00',{cancelled:true}),
+   colorLesson('b','同学乙','07-07T10:00'),
+   colorLesson('a','同学甲','07-06T10:00',{series:'repeat'}),
+   colorLesson('external','其他同学','07-01T10:00',{source:'file'})
+ ];
+ const source={events,history:[events[4]],drafts:[{eventKey:'a2',status:'draft',name:'同学甲'}],prefs:{}};
+ const storage=new Map([[key(teacher),JSON.stringify(source)]]);
+ const app=open(t,{storage,now:Date.parse('2026-08-01T03:00Z')});
+ const before=app.state();app.tab('calendar');
+ assert.equal(bookingColor(app,'a3'),'55');
+ assert.ok(app.$('.teacherBooking.skipped'));
+ app.click('[data-do=prev]');
+ assert.deepEqual(['a','b','c','a2'].map(k=>bookingColor(app,k)),['55','145','295','55']);
+ assert.match(app.$('.teacherBooking.sent').textContent,/已登记/);
+ assert.match(app.$('.teacherBooking.held').textContent,/有草稿/);
+ assert.ok(!app.$('.keyDots'));
+ app.click('[data-do=agenda-mode][data-v=list]');
+ assert.deepEqual(['a','b','c','a2'].map(k=>bookingColor(app,k)),['55','145','295','55']);
+ assert.equal(app.$('.agendaItem.sent .agendaState').textContent,'已登记');
+ app.click('.agendaSwitch [data-v=imports]');app.click('[data-do=prev]');
+ assert.equal(app.$('[data-v=external]').style.getPropertyValue('--student-hue'),'');
+ assert.deepEqual(app.state(),before)
+});
+test('课表分色不因新生插入、跨月改期、重载或账号切换而重排',t=>{
+ const data={events:[colorLesson('a','同学甲','07-06T10:00'),colorLesson('b','同学乙','07-07T10:00')],history:[],drafts:[],prefs:{}};
+ const storage=new Map([[key(teacher),JSON.stringify(data)]]);
+ const a=open(t,{storage});a.tab('calendar');
+ const first=bookingColor(a,'a'),second=bookingColor(a,'b');
+ data.events[0].start+=35*86400000;data.events.unshift(colorLesson('c','同学丙','07-01T10:00'));
+ storage.set(key(teacher),JSON.stringify(data));
+ const b=open(t,{storage});b.tab('calendar');
+ assert.equal(bookingColor(b,'b'),second);
+ assert.equal(new Set([first,second,bookingColor(b,'c')]).size,3);
+ b.click('[data-do=next]');assert.equal(bookingColor(b,'a'),first);
+ storage.set(key(other),JSON.stringify(data));
+ const c=open(t,{storage,name:other});c.tab('calendar');
+ assert.equal(bookingColor(c,'c'),first)
+});
+test('同名不同学号分色，学生换班和姓名别名共用原色，超过基础色盘也不重复',t=>{
+ const events=[
+   colorLesson('a','同学甲','07-01T10:00',{student:'同学甲 · DEMO-01 · A班'}),
+   colorLesson('a2','同学甲','07-02T10:00',{student:'同学甲 · DEMO-01 · B班'}),
+   colorLesson('b','同学甲','07-03T10:00',{student:'同学甲 · DEMO-02 · B班'}),
+   colorLesson('alias','甲同学','07-04T10:00'),
+   ...Array.from({length:30},(_,i)=>colorLesson('extra'+i,'测试'+i,'07-05T10:00'))
+ ];
+ const storage=new Map([[key(teacher),JSON.stringify({events,history:[],drafts:[],prefs:{}})],
+   [key(teacher).replace('workspace','enrollments'),JSON.stringify([{name:'甲同学',aliasOf:'同学甲'}])]]);
+ const app=open(t,{storage});app.tab('calendar');
+ assert.equal(bookingColor(app,'a'),bookingColor(app,'a2'));
+ assert.equal(bookingColor(app,'a'),bookingColor(app,'alias'));
+ assert.notEqual(bookingColor(app,'a'),bookingColor(app,'b'));
+ assert.equal(new Set(events.map(e=>bookingColor(app,e.key))).size,32);
+ assert.doesNotMatch(app.$('.agendaPanel').innerHTML,/DEMO-/)
+});
 function schedule(t,options={}){
  const env=open(t,options),{$,click,tab,state}=env;
  const hit=k=>click('[data-do="'+k+'"]');
